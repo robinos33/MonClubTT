@@ -2443,9 +2443,21 @@
   // PWA — register service worker
   // ═══════════════════════════════════════════
   function registerSW() {
-    if ('serviceWorker' in navigator && cfg.swUrl) {
-      navigator.serviceWorker.register(cfg.swUrl).catch(function () {});
-    }
+    if (!('serviceWorker' in navigator) || !cfg.swUrl) return;
+    var sw = navigator.serviceWorker;
+    var portee = new URL(cfg.swScope || '/', w.location.href).href;
+    // Les versions precedentes l'enregistraient sur tout le site (pages
+    // d'equipe et jeu de pong compris) : cet enregistrement-la est retire.
+    sw.getRegistrations().then(function (regs) {
+      regs.forEach(function (r) {
+        var worker = r.active || r.waiting || r.installing;
+        if (r.scope !== portee && worker && worker.scriptURL.indexOf('ttp_service_worker') !== -1) {
+          r.unregister();
+        }
+      });
+    }).catch(function () {}).then(function () {
+      return sw.register(cfg.swUrl, { scope: portee });
+    }).catch(function () {});
   }
 
   function initPwa() {
