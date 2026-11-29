@@ -87,6 +87,21 @@ class MonClubTT_Appli {
     }
 
     /**
+     * Dossier d'une page, portée (scope) de son appli : les liens qui en
+     * sortent (jeu de pong, articles, gestion des équipes) s'ouvrent dans le
+     * navigateur et non dans l'appli de l'équipe.
+     * « /competitions/equipes/us-talence-3-phase-1/ » → « /competitions/equipes/ ».
+     *
+     * @param string $chemin Chemin de l'URL de la page.
+     * @return string Toujours entouré de « / » ; « / » pour une page à la racine.
+     */
+    public static function dossierParent($chemin) {
+        $chemin = trim((string) $chemin, '/');
+        $fin    = strrpos($chemin, '/');
+        return $fin === false ? '/' : '/' . substr($chemin, 0, $fin) . '/';
+    }
+
+    /**
      * Lit une clé d'équipe (paramètre d'URL).
      *
      * @param string $cle
@@ -215,6 +230,38 @@ class MonClubTT_Appli {
         }
 
         return array('nom' => $nom, 'nom_court' => $court, 'accroche' => $accroche, 'description' => $desc, 'cle' => $cle);
+    }
+
+    /**
+     * Noms et description de l'appli du jeu de pong (même forme que identite()).
+     *
+     * @param string $nomClub
+     * @return array{nom: string, nom_court: string, accroche: string, description: string, cle: string}
+     */
+    public static function identitePong($nomClub) {
+        $nomClub = trim((string) $nomClub);
+        return array(
+            'nom'         => 'Pong · ' . $nomClub,
+            'nom_court'   => 'Pong',
+            'accroche'    => 'le pong',
+            'description' => 'Le jeu de pong de ' . $nomClub . ' : défie les joueurs du club et le top 10 mondial.',
+            'cle'         => '',
+        );
+    }
+
+    /**
+     * Texte du bandeau de l'icône d'une appli d'équipe : son nom sous l'icône,
+     * en capitales (« ÉQUIPE 3 », « DAMES 1 », ou le nom_court imposé).
+     * Rien pour l'appli d'une page de plusieurs équipes : le logo suffit.
+     *
+     * @param array{cle: string, nom_court: string} $identite Résultat de identite().
+     * @return string
+     */
+    public static function libelleIcone(array $identite) {
+        if (($identite['cle'] ?? '') === '') {
+            return '';
+        }
+        return mb_strtoupper(trim((string) ($identite['nom_court'] ?? '')), 'UTF-8');
     }
 
     /**

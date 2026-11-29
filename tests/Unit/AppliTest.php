@@ -123,4 +123,40 @@ final class AppliTest extends TestCase
         $this->assertFalse(MonClubTT_Appli::desactiveeParAttribut(array('appli' => 'oui')));
         $this->assertFalse(MonClubTT_Appli::desactiveeParAttribut(array()));
     }
+
+    public function test_should_scope_app_to_the_folder_of_its_page(): void
+    {
+        $this->assertSame('/competitions/equipes/', MonClubTT_Appli::dossierParent('/competitions/equipes/us-talence-3-phase-1/'));
+        $this->assertSame('/club/', MonClubTT_Appli::dossierParent('/club/equipe-3'));
+    }
+
+    public function test_should_scope_app_to_site_root_for_a_root_page(): void
+    {
+        $this->assertSame('/', MonClubTT_Appli::dossierParent('/equipe-3/'));
+        $this->assertSame('/', MonClubTT_Appli::dossierParent('/'));
+        $this->assertSame('/', MonClubTT_Appli::dossierParent(''));
+    }
+
+    public function test_should_label_team_icon_with_its_short_name(): void
+    {
+        $equipe = array('libequipe' => 'US TALENCE 3 - Phase 1', 'libdivision' => 'Régionale 3');
+
+        $this->assertSame('ÉQUIPE 3', MonClubTT_Appli::libelleIcone(MonClubTT_Appli::identite('US Talence', $equipe, 'M')));
+        $this->assertSame('DAMES 3', MonClubTT_Appli::libelleIcone(MonClubTT_Appli::identite('US Talence', $equipe, 'F')));
+        $this->assertSame('SM1', MonClubTT_Appli::libelleIcone(MonClubTT_Appli::identite('US Talence', $equipe, 'M', array('nom_court' => 'SM1'))));
+    }
+
+    public function test_should_not_label_icon_of_a_page_of_several_teams(): void
+    {
+        $this->assertSame('', MonClubTT_Appli::libelleIcone(MonClubTT_Appli::identite('US Talence', null, 'M')));
+    }
+
+    public function test_should_name_pong_app_after_the_club(): void
+    {
+        $identite = MonClubTT_Appli::identitePong('US Talence');
+
+        $this->assertSame('Pong · US Talence', $identite['nom']);
+        $this->assertSame('Pong', $identite['nom_court']);
+        $this->assertSame('', $identite['cle']);
+    }
 }

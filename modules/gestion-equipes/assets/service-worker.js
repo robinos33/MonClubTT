@@ -8,8 +8,8 @@
 var CACHE_SHELL  = 'monclubtt-ge-shell-v2';
 var CACHE_API    = 'monclubtt-ge-api-v2';
 
-// Chemin du plugin, passé par PHP à l'enregistrement : le SW a désormais un
-// scope global, il ne doit mettre en cache que ses propres assets.
+// Chemin du plugin, passé par PHP à l'enregistrement : le SW ne met en cache
+// que ses propres assets.
 var PLUGIN_BASE = new URL(self.location.href).searchParams.get('base')
   || '/wp-content/plugins/mon-club-tt/modules/gestion-equipes/';
 

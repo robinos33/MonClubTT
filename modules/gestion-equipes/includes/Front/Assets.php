@@ -48,7 +48,20 @@ class Assets
         exit;
     }
 
-    /** URL du service worker, servie depuis la racine pour avoir un scope global. */
+    /**
+     * Portée du service worker : la page de l'application. Enregistré sur tout
+     * le site, il contrôlait aussi les pages d'équipe et le jeu de pong.
+     */
+    public static function serviceWorkerScope(): string
+    {
+        global $post;
+        $url  = $post ? (string) get_permalink($post) : '';
+        $path = $url !== '' ? (string) wp_parse_url($url, PHP_URL_PATH) : '';
+
+        return $path !== '' ? $path : '/';
+    }
+
+    /** URL du service worker, servie depuis la racine : sa portée peut alors être n'importe quelle page. */
     public static function serviceWorkerUrl(): string
     {
         return add_query_arg([
@@ -115,6 +128,7 @@ class Assets
             'canViewAuditLog'   => current_user_can('manage_options'),
             'pwaEnabled'        => self::pwaEnabled(),
             'swUrl'             => self::pwaEnabled() ? self::serviceWorkerUrl() : null,
+            'swScope'           => self::serviceWorkerScope(),
         ];
     }
 
