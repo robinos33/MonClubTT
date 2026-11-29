@@ -301,24 +301,16 @@ class MonClubTT_AppliWP {
     }
 
     /**
-     * Icônes de l'appli : le logo du club s'il est carré (192 px au moins),
-     * sinon l'icône du site, sinon l'icône du plugin. Les tailles déclarées
-     * doivent être les vraies, sinon Chrome refuse l'installation.
+     * Icônes de l'appli : le logo du club (ou l'icône du site) s'il est carré,
+     * sinon l'icône du plugin. Les tailles annoncées sont les vraies, sinon
+     * Chrome refuse l'installation.
      *
      * @return array<int, array<string, string>>
      */
     private function icones() {
-        $logo = $this->logoCarre();
-        if ($logo !== null) {
-            return array(array('src' => $logo[0], 'sizes' => $logo[1] . 'x' . $logo[1], 'type' => self::typeImage($logo[0]), 'purpose' => 'any'));
-        }
-        $icone192 = get_site_icon_url(192);
-        $icone512 = get_site_icon_url(512);
-        if ($icone192 && $icone512) {
-            return array(
-                array('src' => $icone192, 'sizes' => '192x192', 'type' => self::typeImage($icone192), 'purpose' => 'any'),
-                array('src' => $icone512, 'sizes' => '512x512', 'type' => self::typeImage($icone512), 'purpose' => 'any'),
-            );
+        $source = $this->sourceIcone();
+        if ($source !== null && $source['largeur'] === $source['hauteur'] && $source['largeur'] >= 144) {
+            return array(array('src' => $source['url'], 'sizes' => $source['largeur'] . 'x' . $source['hauteur'], 'type' => self::typeImage($source['url']), 'purpose' => 'any'));
         }
         return array(
             array('src' => $this->iconePlugin(192), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'),
@@ -326,27 +318,38 @@ class MonClubTT_AppliWP {
         );
     }
 
-    /** @return array{0: string, 1: int}|null URL et côté du logo du club, s'il est carré et assez grand. */
-    private function logoCarre() {
-        $logoId = (int) get_option(MonClubTT_Constantes::MONCLUBTT_LOGO, 0);
-        if (!$logoId) {
+    /**
+     * Image du logo de l'icône : logo du club s'il est carré, sinon icône du
+     * site, sinon logo du club tel qu'il est. null sans aucun des deux.
+     *
+     * @return array{chemin: string, url: string, largeur: int, hauteur: int}|null
+     */
+    private function sourceIcone() {
+        $logo  = $this->image((int) get_option(MonClubTT_Constantes::MONCLUBTT_LOGO, 0));
+        $icone = $this->image((int) get_option('site_icon', 0));
+        if ($logo !== null && $logo['largeur'] === $logo['hauteur']) {
+            return $logo;
+        }
+        return $icone !== null ? $icone : $logo;
+    }
+
+    /** @return array{chemin: string, url: string, largeur: int, hauteur: int}|null */
+    private function image($id) {
+        if ($id <= 0) {
             return null;
         }
-        $image = wp_get_attachment_image_src($logoId, 'full');
-        if (!is_array($image) || empty($image[0]) || (int) $image[1] !== (int) $image[2] || (int) $image[1] < 192) {
+        $chemin = (string) get_attached_file($id);
+        $image  = wp_get_attachment_image_src($id, 'full');
+        if ($chemin === '' || !is_readable($chemin) || !is_array($image) || empty($image[0])) {
             return null;
         }
-        return array((string) $image[0], (int) $image[1]);
+        return array('chemin' => $chemin, 'url' => (string) $image[0], 'largeur' => (int) $image[1], 'hauteur' => (int) $image[2]);
     }
 
     /** Icône pour l'iPhone (apple-touch-icon) et le bandeau. */
     private function iconeTactile() {
-        $logo = $this->logoCarre();
-        if ($logo !== null) {
-            return $logo[0];
-        }
-        $icone = get_site_icon_url(180);
-        return $icone ? $icone : $this->iconePlugin(192);
+        $source = $this->sourceIcone();
+        return $source !== null ? $source['url'] : $this->iconePlugin(192);
     }
 
     private function iconePlugin($taille) {
