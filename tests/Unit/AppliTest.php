@@ -136,4 +136,18 @@ final class AppliTest extends TestCase
         $this->assertSame('/', MonClubTT_Appli::dossierParent('/'));
         $this->assertSame('/', MonClubTT_Appli::dossierParent(''));
     }
+
+    public function test_should_label_team_icon_with_its_short_name(): void
+    {
+        $equipe = array('libequipe' => 'US TALENCE 3 - Phase 1', 'libdivision' => 'Régionale 3');
+
+        $this->assertSame('ÉQUIPE 3', MonClubTT_Appli::libelleIcone(MonClubTT_Appli::identite('US Talence', $equipe, 'M')));
+        $this->assertSame('DAMES 3', MonClubTT_Appli::libelleIcone(MonClubTT_Appli::identite('US Talence', $equipe, 'F')));
+        $this->assertSame('SM1', MonClubTT_Appli::libelleIcone(MonClubTT_Appli::identite('US Talence', $equipe, 'M', array('nom_court' => 'SM1'))));
+    }
+
+    public function test_should_not_label_icon_of_a_page_of_several_teams(): void
+    {
+        $this->assertSame('', MonClubTT_Appli::libelleIcone(MonClubTT_Appli::identite('US Talence', null, 'M')));
+    }
 }

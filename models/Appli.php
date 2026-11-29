@@ -233,6 +233,21 @@ class MonClubTT_Appli {
     }
 
     /**
+     * Texte du bandeau de l'icône d'une appli d'équipe : son nom sous l'icône,
+     * en capitales (« ÉQUIPE 3 », « DAMES 1 », ou le nom_court imposé).
+     * Rien pour l'appli d'une page de plusieurs équipes : le logo suffit.
+     *
+     * @param array{cle: string, nom_court: string} $identite Résultat de identite().
+     * @return string
+     */
+    public static function libelleIcone(array $identite) {
+        if (($identite['cle'] ?? '') === '') {
+            return '';
+        }
+        return mb_strtoupper(trim((string) ($identite['nom_court'] ?? '')), 'UTF-8');
+    }
+
+    /**
      * L'appli est-elle désactivée par l'attribut appli="non" du shortcode ?
      *
      * @param array<string, string> $attributs

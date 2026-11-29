@@ -22,6 +22,12 @@ class MonClubTT_AppliWP {
     const PARAM      = 'monclubtt_appli';
     const SHORTCODE  = 'monclubtt_equipe';
 
+    /** Dossier des icônes générées, dans uploads. */
+    const DOSSIER_ICONES = 'monclubtt-appli';
+
+    /** À changer quand le dessin des icônes change : les téléphones les rechargent. */
+    const VERSION_ICONE = '1';
+
     /** @var string Fichier principal du plugin (URL des assets). */
     private $fichierPlugin;
 
@@ -293,7 +299,7 @@ class MonClubTT_AppliWP {
             'lang'             => 'fr',
             'dir'              => 'ltr',
             'categories'       => array('sports'),
-            'icons'            => $this->icones(),
+            'icons'            => $this->icones($contexte),
         ), 200);
         $reponse->header('Content-Type', 'application/manifest+json; charset=utf-8');
         $reponse->header('Cache-Control', 'public, max-age=3600');
@@ -301,13 +307,28 @@ class MonClubTT_AppliWP {
     }
 
     /**
-     * Icônes de l'appli : le logo du club (ou l'icône du site) s'il est carré,
-     * sinon l'icône du plugin. Les tailles annoncées sont les vraies, sinon
-     * Chrome refuse l'installation.
+     * Icônes de l'appli : le logo du club, avec un bandeau « ÉQUIPE 3 » pour
+     * une appli d'équipe, rendues à la taille exacte annoncée (Chrome refuse
+     * l'installation sur des tailles fausses). Sans GD : le logo tel quel
+     * s'il est carré, sinon l'icône du plugin.
      *
+     * @param array<string, mixed> $contexte
      * @return array<int, array<string, string>>
      */
-    private function icones() {
+    private function icones(array $contexte) {
+        $icones = array();
+        foreach (array(192, 512) as $taille) {
+            $url = $this->iconeGeneree($contexte, $taille);
+            if ($url === null) {
+                $icones = array();
+                break;
+            }
+            $icones[] = array('src' => $url, 'sizes' => $taille . 'x' . $taille, 'type' => 'image/png', 'purpose' => 'any');
+        }
+        if (!empty($icones)) {
+            return $icones;
+        }
+
         $source = $this->sourceIcone();
         if ($source !== null && $source['largeur'] === $source['hauteur'] && $source['largeur'] >= 144) {
             return array(array('src' => $source['url'], 'sizes' => $source['largeur'] . 'x' . $source['hauteur'], 'type' => self::typeImage($source['url']), 'purpose' => 'any'));
@@ -346,8 +367,52 @@ class MonClubTT_AppliWP {
         return array('chemin' => $chemin, 'url' => (string) $image[0], 'largeur' => (int) $image[1], 'hauteur' => (int) $image[2]);
     }
 
+    /**
+     * URL de l'icône générée pour cette appli, à cette taille. Rendue une fois,
+     * gardée dans uploads/monclubtt-appli/ ; le nom du fichier change avec le
+     * logo, le texte ou la couleur, pour que les téléphones la rechargent.
+     * null sans GD ou sans dossier inscriptible.
+     *
+     * @param array<string, mixed> $contexte
+     */
+    private function iconeGeneree(array $contexte, $taille) {
+        if (!MonClubTT_AppliIcone::disponible()) {
+            return null;
+        }
+        $identite = $contexte['identite'];
+        $nom      = $identite['cle'] !== '' ? strtolower($identite['cle']) : 'p' . (int) $contexte['page']->ID;
+        $libelle  = MonClubTT_Appli::libelleIcone($identite);
+        $source   = $this->sourceIcone();
+        $chemin   = $source !== null ? $source['chemin'] : plugin_dir_path($this->fichierPlugin) . 'modules/gestion-equipes/assets/icons/icon-512.png';
+        $couleur  = monclubtt_get_couleurs()['primaire'];
+        $police   = plugin_dir_path($this->fichierPlugin) . 'assets/fonts/LiberationSans-Bold.ttf';
+
+        $empreinte = substr(md5(implode('|', array(self::VERSION_ICONE, $chemin, (string) @filemtime($chemin), $libelle, $couleur))), 0, 10); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- fichier absent : empreinte sans date
+        $uploads   = wp_upload_dir(null, false);
+        $dossier   = trailingslashit($uploads['basedir']) . self::DOSSIER_ICONES;
+        $fichier   = $nom . '-' . (int) $taille . '-' . $empreinte . '.png';
+
+        if (!file_exists($dossier . '/' . $fichier)) {
+            $png = MonClubTT_AppliIcone::rendre((int) $taille, $chemin, $libelle, $couleur, $police);
+            if ($png === null || !wp_mkdir_p($dossier)) {
+                return null;
+            }
+            foreach ((array) glob($dossier . '/' . $nom . '-' . (int) $taille . '-*.png') as $ancien) {
+                wp_delete_file($ancien);
+            }
+            if (file_put_contents($dossier . '/' . $fichier, $png) === false) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+                return null;
+            }
+        }
+        return trailingslashit($uploads['baseurl']) . self::DOSSIER_ICONES . '/' . $fichier;
+    }
+
     /** Icône pour l'iPhone (apple-touch-icon) et le bandeau. */
-    private function iconeTactile() {
+    private function iconeTactile(array $contexte) {
+        $generee = $this->iconeGeneree($contexte, 180);
+        if ($generee !== null) {
+            return $generee;
+        }
         $source = $this->sourceIcone();
         return $source !== null ? $source['url'] : $this->iconePlugin(192);
     }
@@ -376,7 +441,7 @@ class MonClubTT_AppliWP {
         echo '<meta name="mobile-web-app-capable" content="yes">' . "\n";
         echo '<meta name="apple-mobile-web-app-capable" content="yes">' . "\n";
         echo '<meta name="apple-mobile-web-app-title" content="' . esc_attr($contexte['identite']['nom_court']) . '">' . "\n";
-        echo '<link rel="apple-touch-icon" href="' . esc_url($this->iconeTactile()) . '">' . "\n";
+        echo '<link rel="apple-touch-icon" href="' . esc_url($this->iconeTactile($contexte)) . '">' . "\n";
     }
 
     public function charger_bandeau() {
@@ -392,7 +457,7 @@ class MonClubTT_AppliWP {
             'cle'      => $identite['cle'] !== '' ? $identite['cle'] : 'p' . (int) $contexte['page']->ID,
             'nom'      => $identite['accroche'],
             'equipe'   => $identite['cle'] !== '',
-            'icone'    => $this->iconeTactile(),
+            'icone'    => $this->iconeTactile($contexte),
             // Sur iPhone, l'écran d'accueil garde l'adresse affichée : on y met
             // l'adresse stable pour que l'icône survive au changement de phase.
             'stable'   => $contexte['stable'] ? $contexte['depart'] : '',

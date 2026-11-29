@@ -84,10 +84,13 @@ function monclubtt_desinstaller_site()
         delete_post_meta_by_key($cle);
     }
 
-    // Images de partage du pong.
+    // Images de partage du pong, icônes des applis de l'écran d'accueil.
     $uploads = wp_upload_dir(null, false);
-    $dossier = trailingslashit($uploads['basedir']) . 'monclubtt-pong';
-    if (is_dir($dossier)) {
+    foreach (array('monclubtt-pong', 'monclubtt-appli') as $nomDossier) {
+        $dossier = trailingslashit($uploads['basedir']) . $nomDossier;
+        if (!is_dir($dossier)) {
+            continue;
+        }
         foreach ((array) glob($dossier . '/*.png') as $fichier) {
             wp_delete_file($fichier);
         }
