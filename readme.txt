@@ -3,7 +3,7 @@ Contributors: robinos33
 Tags: table tennis, fftt, club, rankings, results
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.15.0
+Stable tag: 2.16.0
 Requires PHP: 8.4
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -88,6 +88,13 @@ Nothing, by default: reinstalling the plugin finds everything again. To erase al
 Yes. The plugin exposes six filters: `monclubtt_get_evenements`, `monclubtt_get_joueurs`, `monclubtt_get_equipes`, `monclubtt_get_classement_poule`, `monclubtt_get_rencontres_poule`, `monclubtt_get_feuille_rencontre`. See the documentation for usage.
 
 == Changelog ==
+
+= 2.16.0 =
+* Added: home screen team apps: the icon carries a band in the club's colours with the app's name ("ÉQUIPE 3", "DAMES 1", or the shortcode's nom_court), so installed teams no longer all look alike. Drawn by the server with GD from the club logo or the site icon; without GD, nothing changes
+* Added: Pong: the game page becomes an app of its own ("Pong · club name"), installable from the browser menu, instead of a mere shortcut
+* Fixed: a team app covered the whole site: the pong game, posts and team management opened inside the team's window, and Android routed shared links of the site to it (pong challenges on WhatsApp, for instance). It now only covers its page's folder; installed apps keep their identifier and get the new scope when the browser reads their manifest again
+* Fixed: the home screen icon's announced size is the real one; a site icon smaller than 512 px was announced as both 192 and 512 px
+* Fixed: team management: the app's service worker now only controls its own page. Registered on the whole site, it also controlled team pages and the pong game in each committee member's browser; the old registration is removed the next time the app is opened
 
 = 2.15.0 =
 * Added: Pong monthly contest: each club player gets a pong rating starting from their official FFTT points at their first ranked match of the month (club player, Classic mode, against a club player or the world top 10); each opponent has its own rating per level (FFTT points, +300 in Expert, 3,000 for the world top 10), updated by everyone's results and kept from one month to the next. After each match both ratings move by the FFTT points scale. The ranking follows each player's progress over the month, from 5 matches; it shows under the player selection with a folded "how it works" explanation and last month's champion. The contest resets on the 1st of each month and its podium goes to the hall of fame
