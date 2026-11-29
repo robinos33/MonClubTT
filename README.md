@@ -72,9 +72,12 @@ Copier le shortcode affiché dans le tableau et le coller dans la page WordPress
 **Écran d'accueil.** Sur mobile, un bandeau en bas de la page propose d'ajouter l'équipe à l'écran d'accueil (réglage *Mon Club TT › Réglages › Écran d'accueil*, activé par défaut). L'appli prend :
 
 - sous l'icône, le numéro de l'équipe (« Équipe 3 », « Dames 1 ») : le logo du club l'identifie déjà ; le nom complet, affiché à l'installation et dans la liste des applis, garde le club (« Équipe 3 · US Talence ») ;
-- le logo du club s'il est carré et fait au moins 192 px, sinon l'icône du site ; la couleur primaire du club.
+- une icône dessinée par le serveur avec GD : le logo du club (sinon l'icône du site) sur fond blanc, et un bandeau aux couleurs du club qui porte le nom de l'appli (« ÉQUIPE 3 »), pour distinguer les équipes sur l'écran d'accueil ; gardée dans `wp-content/uploads/monclubtt-appli/`. Sans GD, le logo seul s'il est carré ;
+- la couleur primaire du club.
 
-L'icône installée ouvre `/?monclubtt_appli=M3` (M ou F, puis le numéro de l'équipe), qui renvoie vers la page actuelle de l'équipe : elle reste valable quand la division, la poule ou la page changent d'une phase à l'autre. Une page qui affiche plusieurs équipes devient une appli « Résultats » de la page.
+L'icône installée ouvre `?monclubtt_appli=M3` (M ou F, puis le numéro de l'équipe) posé sur le dossier de la page (`/competitions/equipes/?monclubtt_appli=M3`), qui renvoie vers la page actuelle de l'équipe : elle reste valable quand la division, la poule ou la page changent d'une phase à l'autre. Une page qui affiche plusieurs équipes devient une appli « Résultats » de la page.
+
+L'appli ne couvre que le dossier de sa page : un lien vers le jeu de pong, un article ou la gestion des équipes s'ouvre dans le navigateur, et non dans la fenêtre de l'équipe.
 
 | Attribut | Effet |
 |----------|-------|
@@ -214,6 +217,8 @@ Le visiteur choisit son joueur parmi les licenciés (photo détourée avec liser
 
 **Page 404** (*Mon Club TT › Pong*) : cochée, une adresse introuvable du site affiche le jeu sous un message « Balle dehors ! », avec un lien vers l'accueil et la recherche, à la place de la page 404 du thème. L'en-tête et le pied du site restent (thème classique ou en blocs), le statut HTTP reste 404. Scores et défi du jour comptent ; le partage d'un match n'y est pas proposé, le lien mènerait à une adresse introuvable.
 
+**Écran d'accueil** : la page du jeu a sa propre appli (« Pong · nom du club », icône au bandeau « PONG »), installable depuis le menu du navigateur, sans bandeau d'invitation. Elle ne couvre que la page du jeu, défis partagés compris. Même réglage que les applis d'équipe (*Mon Club TT › Réglages › Écran d'accueil*).
+
 **Partage** : en fin de match, Facebook, X et WhatsApp partagent un lien vers la page du jeu (`?pong=…`) qui porte les balises Open Graph du match ; l'image (1200×630, joueurs, marqueur, résultat, couleurs du club) est dessinée par le serveur avec GD (police Liberation Sans, licence SIL OFL, dans `assets/fonts/`) et mise en cache dans `wp-content/uploads/monclubtt-pong/` (300 derniers matchs). L'image et la description invitent à jouer, et le lien partagé ouvre le jeu sur un **défi** (bandeau « Relever le défi » : même adversaire, même niveau, verdict en fin de partie). Instagram n'ayant pas de lien de partage web, le bouton utilise le partage natif du téléphone (image en fichier), sinon ouvre l'image à enregistrer. Sans GD, le logo du club sert d'image. Une extension SEO (Yoast, Rank Math…) qui ajoute ses propres balises Open Graph peut entrer en concurrence avec celles du match.
 
 Le plugin ne fournit aucune photo de joueur professionnel : n'utilisez que des images dont le club a les droits, par exemple des photos de Wikimedia Commons sous licence libre. La **légende** de l'image dans la médiathèque sert de crédit, affiché sur l'écran de sélection et sous le jeu (auteur et licence obligatoires pour Commons).
@@ -224,7 +229,7 @@ Le plugin ne fournit aucune photo de joueur professionnel : n'utilisez que des i
 
 Ancienne extension *TT Team Planner*, intégrée au plugin (`modules/gestion-equipes/`).
 
-**Application du staff.** Une page contenant le shortcode `[tt_team_planner]` (bouton *Créer la page* dans *Gestion des équipes › Général*) est remplacée par l'application, sans le thème. Connexion WordPress requise. Installable sur l'écran d'accueil (PWA) si l'option est cochée.
+**Application du staff.** Une page contenant le shortcode `[tt_team_planner]` (bouton *Créer la page* dans *Gestion des équipes › Général*) est remplacée par l'application, sans le thème. Connexion WordPress requise. Installable sur l'écran d'accueil (PWA) si l'option est cochée ; son service worker ne contrôle que la page de l'application.
 
 **Qui y accède.** Ouvrir l'application, lire ses données comme les modifier demande le droit *Gérer les équipes* (`monclubtt_ge_manage_planner`), que portent les administrateurs, les éditeurs et le rôle **Membre commission équipe**. Ce rôle n'a que ce droit et la lecture : un capitaine qui l'a ouvre l'application, wp-admin le renvoie vers elle et la barre d'admin lui est masquée. Le journal des actions est réservé aux administrateurs.
 

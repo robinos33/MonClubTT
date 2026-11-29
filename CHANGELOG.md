@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Ajouté
+
+- **Écran d'accueil › Applis d'équipe** : l'icône porte un bandeau aux couleurs du club avec le nom de l'appli (« ÉQUIPE 3 », « DAMES 1 », ou le `nom_court` du shortcode) : les équipes installées ne se ressemblent plus toutes. Dessinée par le serveur avec GD, à partir du logo du club ou de l'icône du site ; sans GD, rien ne change.
+- **Pong › Écran d'accueil** : la page du jeu devient une appli à part (« Pong · nom du club »), installable depuis le menu du navigateur, au lieu d'un simple raccourci.
+
+### Corrigé
+
+- **Écran d'accueil** : une appli d'équipe couvrait tout le site. Le jeu de pong, les articles et la gestion des équipes s'ouvraient dans la fenêtre de l'équipe, et Android y envoyait les liens du site partagés (défis du pong sur WhatsApp, par exemple). Elle ne couvre plus que le dossier de sa page. Les applis déjà installées gardent leur identifiant : le navigateur leur applique la nouvelle portée quand il relit leur manifest.
+- **Écran d'accueil** : la taille annoncée de l'icône est la vraie. Une icône du site plus petite que 512 px était annoncée en 192 et en 512 px.
+- **Gestion des équipes** : le service worker de l'application ne contrôle plus que sa page. Enregistré sur tout le site, il contrôlait aussi les pages d'équipe et le jeu de pong dans le navigateur de chaque membre de la commission ; l'ancien enregistrement est retiré à la prochaine ouverture de l'application.
+
 ## [2.15.0] — 2026-11-27
 
 ### Ajouté
