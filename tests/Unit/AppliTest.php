@@ -123,4 +123,17 @@ final class AppliTest extends TestCase
         $this->assertFalse(MonClubTT_Appli::desactiveeParAttribut(array('appli' => 'oui')));
         $this->assertFalse(MonClubTT_Appli::desactiveeParAttribut(array()));
     }
+
+    public function test_should_scope_app_to_the_folder_of_its_page(): void
+    {
+        $this->assertSame('/competitions/equipes/', MonClubTT_Appli::dossierParent('/competitions/equipes/us-talence-3-phase-1/'));
+        $this->assertSame('/club/', MonClubTT_Appli::dossierParent('/club/equipe-3'));
+    }
+
+    public function test_should_scope_app_to_site_root_for_a_root_page(): void
+    {
+        $this->assertSame('/', MonClubTT_Appli::dossierParent('/equipe-3/'));
+        $this->assertSame('/', MonClubTT_Appli::dossierParent('/'));
+        $this->assertSame('/', MonClubTT_Appli::dossierParent(''));
+    }
 }

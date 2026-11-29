@@ -87,6 +87,21 @@ class MonClubTT_Appli {
     }
 
     /**
+     * Dossier d'une page, portée (scope) de son appli : les liens qui en
+     * sortent (jeu de pong, articles, gestion des équipes) s'ouvrent dans le
+     * navigateur et non dans l'appli de l'équipe.
+     * « /competitions/equipes/us-talence-3-phase-1/ » → « /competitions/equipes/ ».
+     *
+     * @param string $chemin Chemin de l'URL de la page.
+     * @return string Toujours entouré de « / » ; « / » pour une page à la racine.
+     */
+    public static function dossierParent($chemin) {
+        $chemin = trim((string) $chemin, '/');
+        $fin    = strrpos($chemin, '/');
+        return $fin === false ? '/' : '/' . substr($chemin, 0, $fin) . '/';
+    }
+
+    /**
      * Lit une clé d'équipe (paramètre d'URL).
      *
      * @param string $cle

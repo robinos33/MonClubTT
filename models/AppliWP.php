@@ -90,13 +90,34 @@ class MonClubTT_AppliWP {
             $stable = $cle !== null && $this->pageEquipe($cle['type'], $cle['numero']) === $lien;
         }
 
+        // Portée de l'appli : le dossier de la page, pas tout le site. Sinon le
+        // jeu de pong, les articles et la gestion des équipes s'ouvrent dans
+        // l'appli de l'équipe, et Android y envoie les liens partagés du site.
+        $racine = self::racine();
+        $portee = MonClubTT_Appli::dossierParent((string) wp_parse_url($lien, PHP_URL_PATH));
+        if (strpos($portee, $racine) !== 0) {
+            $portee = $racine;
+        }
+
         return array(
             'page'     => $page,
             'identite' => $identite,
             'stable'   => $stable,
-            'depart'   => $stable ? self::urlStable($identite['cle']) : $lien,
+            // Identifiant de l'appli installée : l'adresse stable à la racine,
+            // celle des premières versions, pour que les applis déjà installées
+            // restent reconnues (et mises à jour) malgré le nouveau départ.
+            'id'       => $stable ? self::urlStable($identite['cle']) : $lien,
+            // Départ dans la portée : l'adresse stable, posée sur le dossier.
+            'depart'   => $stable ? self::urlStable($identite['cle'], $portee) : $lien,
+            'portee'   => $portee,
             'lien'     => $lien,
         );
+    }
+
+    /** Chemin de l'accueil du site : « / », ou « /club/ » dans un sous-dossier. */
+    private static function racine() {
+        $racine = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
+        return $racine !== '' ? $racine : '/';
     }
 
     /** Contexte de la page affichée (calculé une fois par requête). */
@@ -107,9 +128,21 @@ class MonClubTT_AppliWP {
         return $this->contexteCourant;
     }
 
-    /** Adresse stable d'une équipe : /?monclubtt_appli=M3. */
-    public static function urlStable($cle) {
-        return add_query_arg(self::PARAM, $cle, home_url('/'));
+    /**
+     * Adresse stable d'une équipe : /?monclubtt_appli=M3, ou posée sur un
+     * dossier du site (/competitions/equipes/?monclubtt_appli=M3) : la
+     * redirection ne lit que le paramètre, quel que soit le chemin.
+     *
+     * @param string $cle
+     * @param string $dossier Chemin absolu, dans le site (par défaut, l'accueil).
+     */
+    public static function urlStable($cle, $dossier = '') {
+        $base = home_url('/');
+        if ($dossier !== '') {
+            $racine = self::racine();
+            $base   = home_url('/' . ltrim(substr($dossier, strlen($racine)), '/'));
+        }
+        return add_query_arg(self::PARAM, $cle, $base);
     }
 
     /**
@@ -245,16 +278,15 @@ class MonClubTT_AppliWP {
 
         $identite = $contexte['identite'];
         $couleurs = monclubtt_get_couleurs();
-        $racine   = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
 
         $reponse = new WP_REST_Response(array(
             // L'identifiant de l'appli installée : stable d'une phase à l'autre.
-            'id'               => $contexte['depart'],
+            'id'               => $contexte['id'],
             'name'             => $identite['nom'],
             'short_name'       => $identite['nom_court'],
             'description'      => $identite['description'],
             'start_url'        => $contexte['depart'],
-            'scope'            => $racine !== '' ? $racine : '/',
+            'scope'            => $contexte['portee'],
             'display'          => 'standalone',
             'background_color' => '#ffffff',
             'theme_color'      => $couleurs['primaire'],
