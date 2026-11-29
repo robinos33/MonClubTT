@@ -5,7 +5,8 @@ if ( ! class_exists( 'MonClubTT_AppliWP' ) ) {
 
 /**
  * Appli d'équipe : une page [monclubtt_equipe] peut être ajoutée à l'écran
- * d'accueil du téléphone, sous le nom et le logo du club.
+ * d'accueil du téléphone, sous le nom et le logo du club. La page du jeu de
+ * pong [monclubtt_pong] aussi, comme appli à part (« Pong »), sans bandeau.
  *
  * - Manifest propre à chaque page (route REST publique), aux couleurs du club.
  * - L'appli s'ouvre sur une adresse stable (/?monclubtt_appli=M3) qui renvoie
@@ -52,7 +53,8 @@ class MonClubTT_AppliWP {
     /**
      * Ce qu'il faut savoir d'une page pour en faire une appli, null si elle n'en
      * est pas une (réglage désactivé, pas de shortcode, appli="non", page
-     * protégée, application de gestion des équipes).
+     * protégée, application de gestion des équipes). Page du jeu de pong :
+     * appli du pong.
      *
      * @param WP_Post|null $page
      * @return array<string, mixed>|null
@@ -62,8 +64,11 @@ class MonClubTT_AppliWP {
             return null;
         }
         $contenu = (string) $page->post_content;
-        if (strpos($contenu, '[' . self::SHORTCODE) === false || strpos($contenu, '[tt_team_planner') !== false) {
+        if (strpos($contenu, '[tt_team_planner') !== false) {
             return null;
+        }
+        if (strpos($contenu, '[' . self::SHORTCODE) === false) {
+            return strpos($contenu, '[monclubtt_pong') !== false ? $this->contextePong($page) : null;
         }
         $shortcodes = MonClubTT_Appli::shortcodesEquipe($contenu);
         if (empty($shortcodes)) {
@@ -117,6 +122,34 @@ class MonClubTT_AppliWP {
             'depart'   => $stable ? self::urlStable($identite['cle'], $portee) : $lien,
             'portee'   => $portee,
             'lien'     => $lien,
+            'icone'    => MonClubTT_Appli::libelleIcone($identite),
+            'pong'     => false,
+        );
+    }
+
+    /**
+     * Appli du jeu de pong : sa portée est la page du jeu (défis partagés
+     * compris, ?pong=…), elle ne recouvre ni les équipes ni le reste du site.
+     *
+     * @return array<string, mixed>
+     */
+    private function contextePong(WP_Post $page) {
+        $lien   = (string) get_permalink($page);
+        $racine = self::racine();
+        $portee = (string) wp_parse_url($lien, PHP_URL_PATH);
+        if ($portee === '' || strpos($portee, $racine) !== 0) {
+            $portee = $racine;
+        }
+        return array(
+            'page'     => $page,
+            'identite' => MonClubTT_Appli::identitePong(monclubtt_nom_club()),
+            'stable'   => false,
+            'id'       => $lien,
+            'depart'   => $lien,
+            'portee'   => $portee,
+            'lien'     => $lien,
+            'icone'    => 'PONG',
+            'pong'     => true,
         );
     }
 
@@ -381,7 +414,7 @@ class MonClubTT_AppliWP {
         }
         $identite = $contexte['identite'];
         $nom      = $identite['cle'] !== '' ? strtolower($identite['cle']) : 'p' . (int) $contexte['page']->ID;
-        $libelle  = MonClubTT_Appli::libelleIcone($identite);
+        $libelle  = (string) $contexte['icone'];
         $source   = $this->sourceIcone();
         $chemin   = $source !== null ? $source['chemin'] : plugin_dir_path($this->fichierPlugin) . 'modules/gestion-equipes/assets/icons/icon-512.png';
         $couleur  = monclubtt_get_couleurs()['primaire'];
@@ -446,7 +479,7 @@ class MonClubTT_AppliWP {
 
     public function charger_bandeau() {
         $contexte = $this->contexteCourant();
-        if ($contexte === null) {
+        if ($contexte === null || $contexte['pong']) {
             return;
         }
         $fichier = plugin_dir_path($this->fichierPlugin) . 'assets/mon-club-tt-appli.js';

@@ -150,4 +150,13 @@ final class AppliTest extends TestCase
     {
         $this->assertSame('', MonClubTT_Appli::libelleIcone(MonClubTT_Appli::identite('US Talence', null, 'M')));
     }
+
+    public function test_should_name_pong_app_after_the_club(): void
+    {
+        $identite = MonClubTT_Appli::identitePong('US Talence');
+
+        $this->assertSame('Pong · US Talence', $identite['nom']);
+        $this->assertSame('Pong', $identite['nom_court']);
+        $this->assertSame('', $identite['cle']);
+    }
 }

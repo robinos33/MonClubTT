@@ -233,6 +233,23 @@ class MonClubTT_Appli {
     }
 
     /**
+     * Noms et description de l'appli du jeu de pong (même forme que identite()).
+     *
+     * @param string $nomClub
+     * @return array{nom: string, nom_court: string, accroche: string, description: string, cle: string}
+     */
+    public static function identitePong($nomClub) {
+        $nomClub = trim((string) $nomClub);
+        return array(
+            'nom'         => 'Pong · ' . $nomClub,
+            'nom_court'   => 'Pong',
+            'accroche'    => 'le pong',
+            'description' => 'Le jeu de pong de ' . $nomClub . ' : défie les joueurs du club et le top 10 mondial.',
+            'cle'         => '',
+        );
+    }
+
+    /**
      * Texte du bandeau de l'icône d'une appli d'équipe : son nom sous l'icône,
      * en capitales (« ÉQUIPE 3 », « DAMES 1 », ou le nom_court imposé).
      * Rien pour l'appli d'une page de plusieurs équipes : le logo suffit.
