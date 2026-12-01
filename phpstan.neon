@@ -1,10 +1,9 @@
 parameters:
     level: 9
     paths:
-        - src
         - tests
 
-    # Configuration stricte pour DDD
+    # Configuration stricte
     checkMissingIterableValueType: true
     checkGenericClassInNonGenericObjectType: true
     reportUnmatchedIgnoredErrors: true

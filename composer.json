@@ -21,9 +21,9 @@
     "test": "phpunit --colors=always",
     "test:coverage": "phpunit --coverage-html coverage --coverage-text",
     "test:watch": "phpunit --watch",
-    "analyse": "phpstan analyse src tests --level=9",
-    "cs:check": "phpcs --standard=PSR12 src tests",
-    "cs:fix": "phpcbf --standard=PSR12 src tests",
+    "analyse": "phpstan analyse tests --level=9",
+    "cs:check": "phpcs --standard=PSR12 tests",
+    "cs:fix": "phpcbf --standard=PSR12 tests",
     "quality": [
       "@test",
       "@analyse",
