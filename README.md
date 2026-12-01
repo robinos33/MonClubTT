@@ -36,6 +36,32 @@
 - 📣 **Réseaux sociaux** — visuels prêts à poster (résultats du week-end, perfs, progressions, paliers de points), transformés en article en un clic, puis partagés sur Facebook et Instagram
 - 🔄 **Synchronisation FFTT** automatique le dimanche soir et le lundi matin, pages d'équipe créées et retirées depuis l'admin
 
+## En images
+
+**Équipes et joueurs** — classement de la poule, feuille de match ouverte d'un clic, podium Top Progression
+
+<p align="center">
+  <img src="docs/captures/equipe.png" width="49%" alt="Page d'équipe : classement de la poule, résultats de la journée et feuille de match détaillée">
+  <img src="docs/captures/joueurs.png" width="49%" alt="Liste des joueurs : podium Top Progression du mois et chiffres du club">
+</p>
+
+**Jeu de pong** — défi du jour, choix parmi les licenciés, match contre le top 10 mondial
+
+<p align="center">
+  <img src="docs/captures/pong-defi.png" width="36%" alt="Pong : défi du jour et choix du joueur parmi les licenciés">
+  <img src="docs/captures/pong.png" width="36%" alt="Pong : match d'un licencié contre Felix Lebrun, table aux logos des partenaires">
+</p>
+
+**Réseaux sociaux** — visuels du week-end générés depuis les feuilles de match, prêts pour Instagram et Facebook
+
+<p align="center">
+  <img src="docs/captures/social-resultats.png" width="32%" alt="Visuel Résultats des équipes de la journée">
+  <img src="docs/captures/social-perfs.png" width="32%" alt="Visuel Top perfs du week-end">
+  <img src="docs/captures/social-prog.png" width="32%" alt="Visuel Top Progression du mois">
+</p>
+
+<sub>Club fictif, données générées par <code>demo/captures/captures.sh</code>.</sub>
+
 ## Installation
 
 1. Télécharger [`mon-club-tt.zip`](https://github.com/robinos33/MonClubTT/releases/latest/download/mon-club-tt.zip) depuis la dernière version, puis *Extensions › Ajouter une extension › Téléverser une extension*.
