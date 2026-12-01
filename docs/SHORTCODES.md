@@ -20,7 +20,7 @@ Au-dessus de la liste, le podium Top Progression montre les 3 plus fortes progre
 [monclubtt_equipe iddiv="198511" idpoule="1140384"]
 ```
 
-Les valeurs `iddiv` et `idpoule` sont générées automatiquement dans *MonClubTT → Équipes*.  
+Les valeurs `iddiv` et `idpoule` sont générées automatiquement dans *Mon Club TT › Données FFTT › Équipes*.  
 Copier le shortcode affiché dans le tableau et le coller dans la page WordPress souhaitée.
 
 **Écran d'accueil.** Sur mobile, un bandeau en bas de la page propose d'ajouter l'équipe à l'écran d'accueil (réglage *Mon Club TT › Réglages › Écran d'accueil*, activé par défaut). L'appli prend :

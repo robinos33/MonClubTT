@@ -17,7 +17,7 @@ Supprimer le plugin ne touche à aucune donnée, sauf si la case *Mon Club TT �
 
 ## Génération automatique de pages
 
-Dans *MonClubTT → Équipes* :
+Dans *Mon Club TT › Données FFTT › Équipes* :
 
 1. Cocher les équipes à publier, décocher celles à supprimer
 2. Cliquer sur **Appliquer la sélection**
