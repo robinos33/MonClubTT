@@ -76,7 +76,7 @@ Attributs et exemples : [docs/SHORTCODES.md](docs/SHORTCODES.md), ou directement
 
 ## Contribuer
 
-Issues et pull requests bienvenues : voir [CONTRIBUTING.md](CONTRIBUTING.md). Tests avec `composer install && composer test`, méthode dans [docs/TDD.md](docs/TDD.md).
+Issues et pull requests bienvenues : voir [CONTRIBUTING.md](CONTRIBUTING.md). Tests avec `composer install && composer test` (PHP 8.4+).
 
 ## Licence
 
