@@ -1,6 +1,6 @@
 {
   "name": "monclubtt/monclubtt",
-  "description": "Plugin WordPress pour afficher les données de la FFTT avec architecture DDD",
+  "description": "Plugin WordPress pour clubs de tennis de table : données FFTT, calendrier, comité, gestion des équipes, réseaux sociaux et jeu de pong",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",
   "require": {
@@ -12,13 +12,6 @@
     "squizlabs/php_codesniffer": "^3.8",
     "phpstan/phpstan-strict-rules": "^1.5"
   },
-  "autoload": {
-    "psr-4": {
-      "MonClubTT\\Domain\\": "src/Domain/",
-      "MonClubTT\\Application\\": "src/Application/",
-      "MonClubTT\\Infrastructure\\": "src/Infrastructure/"
-    }
-  },
   "autoload-dev": {
     "psr-4": {
       "MonClubTT\\Tests\\": "tests/"
@@ -28,9 +21,9 @@
     "test": "phpunit --colors=always",
     "test:coverage": "phpunit --coverage-html coverage --coverage-text",
     "test:watch": "phpunit --watch",
-    "analyse": "phpstan analyse src tests --level=9",
-    "cs:check": "phpcs --standard=PSR12 src tests",
-    "cs:fix": "phpcbf --standard=PSR12 src tests",
+    "analyse": "phpstan analyse tests --level=9",
+    "cs:check": "phpcs --standard=PSR12 tests",
+    "cs:fix": "phpcbf --standard=PSR12 tests",
     "quality": [
       "@test",
       "@analyse",

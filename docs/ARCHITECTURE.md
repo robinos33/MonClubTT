@@ -102,6 +102,6 @@ Voir `AccesFFTTApi::getData()` et `AccesFFTTApi::generateSerial()`.
 ## Pistes d'évolution
 
 L'architecture actuelle (procédurale + MVC basique) est fonctionnelle mais pourrait évoluer vers :
-- Séparation Domain / Infrastructure (DDD) — voir [TDD.md](TDD.md)
+- Séparation Domain / Infrastructure (DDD)
 - Injection de dépendances plutôt que singleton `AccesFFTTApi::getInstance()`
 - Tests unitaires sur les modèles (PHPUnit est déjà configuré)

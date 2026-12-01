@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bannière Mon Club TT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --marine: #0b1f3f;
+    --bleu: #1f6fe5;
+    --bleu-clair: #e6effd;
+    --orange: #f28c28;
+    --vert: #18a058;
+    --gris: #6b7a90;
+    --trait: #e3e9f3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1544px; height: 500px; overflow: hidden; }
+  body {
+    font-family: Inter, system-ui, sans-serif;
+    color: var(--marine);
+    background:
+      radial-gradient(circle at 78% 30%, #dbe7fb 0, transparent 55%),
+      radial-gradient(circle at 10% 110%, #e1eafa 0, transparent 45%),
+      #f3f6fc;
+    position: relative;
+  }
+  .abs { position: absolute; }
+  .carte {
+    position: absolute;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 18px 40px -18px rgba(11, 31, 63, .35), 0 2px 6px rgba(11, 31, 63, .06);
+  }
+
+  /* ---------- Gauche : identité ---------- */
+  .marque { left: 64px; top: 56px; display: flex; align-items: center; gap: 22px; }
+  .marque img { width: 100px; height: 100px; border-radius: 24px; }
+  .marque h1 { font-size: 80px; font-weight: 900; letter-spacing: -2.5px; line-height: 1; }
+  .accroche { left: 66px; top: 190px; width: 600px; font-size: 33px; font-weight: 700; line-height: 1.22; letter-spacing: -.5px; }
+  .accroche em { font-style: normal; color: var(--bleu); }
+  .modules { left: 64px; top: 296px; width: 616px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .module {
+    background: #fff; border-radius: 14px; padding: 11px 12px; display: flex; gap: 10px; height: 70px; align-items: center;
+    box-shadow: 0 8px 20px -12px rgba(11, 31, 63, .3);
+  }
+  .module .ico { flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--bleu-clair); display: grid; place-items: center; }
+  .module .ico svg { width: 21px; height: 21px; stroke: var(--bleu); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .module b { display: block; font-size: 17px; font-weight: 800; }
+  .module span { display: block; font-size: 13px; color: var(--gris); font-weight: 600; margin-top: 2px; line-height: 1.2; }
+  .module.pong .ico { background: #fff1e3; }
+  .module.pong .ico svg { stroke: var(--orange); }
+
+  /* ---------- Téléphone : appli d'équipe ---------- */
+  .tel {
+    left: 712px; top: 34px; width: 196px; height: 432px; border-radius: 34px; background: var(--marine);
+    padding: 9px; box-shadow: 0 26px 50px -20px rgba(11, 31, 63, .55);
+  }
+  .tel .ecran { width: 100%; height: 100%; background: #f5f8fd; border-radius: 26px; overflow: hidden; position: relative; }
+  .tel .tete { background: var(--bleu); color: #fff; padding: 30px 14px 14px; }
+  .tel .tete small { display: block; font-size: 10px; font-weight: 600; opacity: .85; }
+  .tel .tete strong { font-size: 21px; font-weight: 800; }
+  .tel .encoche { position: absolute; top: 8px; left: 50%; width: 60px; height: 15px; margin-left: -30px; background: var(--marine); border-radius: 10px; }
+  .tel .bloc { margin: 10px 10px 0; background: #fff; border-radius: 12px; padding: 8px 10px; font-size: 11px; }
+  .tel .bloc h4 { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--gris); margin-bottom: 4px; }
+  .ligne { display: flex; justify-content: space-between; padding: 3px 0; font-weight: 600; }
+  .ligne.club { color: var(--bleu); font-weight: 800; }
+  .ligne i { font-style: normal; color: var(--gris); font-weight: 700; width: 14px; display: inline-block; }
+  .resultat { display: flex; align-items: center; justify-content: space-between; font-weight: 700; padding: 4px 6px; margin: 0 -6px; border-radius: 7px; }
+  .resultat.nouveau { background: #fff4e6; }
+  .resultat b { font-weight: 900; }
+  .pastille { margin: 10px 10px 0; background: var(--orange); color: #fff; border-radius: 10px; padding: 7px 9px; font-size: 10.5px; font-weight: 700; line-height: 1.3; }
+
+  /* ---------- Jeu de pong ---------- */
+  .jeu { left: 930px; top: 36px; width: 380px; height: 290px; background: linear-gradient(#0e2a55, var(--marine)); overflow: hidden; }
+  .jeu svg { position: absolute; inset: 0; }
+  .badge { position: absolute; font-size: 11px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; border-radius: 999px; padding: 5px 10px; }
+  .jeu .badge { left: 14px; top: 14px; background: var(--orange); color: #fff; }
+  .marqueur { position: absolute; right: 14px; top: 11px; display: flex; gap: 4px; }
+  .marqueur div { width: 34px; height: 38px; background: #fff; border-radius: 6px; font-size: 24px; font-weight: 900; display: grid; place-items: center; color: var(--marine); box-shadow: inset 0 -19px 0 rgba(11, 31, 63, .06); }
+  .marqueur div:first-child { color: var(--bleu); }
+
+  /* ---------- Calendrier ---------- */
+  .cal { left: 1332px; top: 36px; width: 180px; padding: 14px 16px; }
+  .cal small { font-size: 11px; font-weight: 800; color: var(--gris); text-transform: uppercase; letter-spacing: .6px; }
+  .cal .date { display: flex; align-items: center; gap: 11px; margin-top: 8px; }
+  .cal .jour { width: 48px; border-radius: 10px; overflow: hidden; text-align: center; box-shadow: 0 0 0 1px var(--trait); }
+  .cal .jour span { display: block; background: var(--bleu); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 0; }
+  .cal .jour b { display: block; font-size: 22px; font-weight: 900; padding: 2px 0 3px; }
+  .cal p { font-size: 13px; font-weight: 800; line-height: 1.25; }
+  .cal p em { display: block; font-style: normal; font-weight: 600; color: var(--gris); font-size: 11.5px; }
+  .cal .abo { margin-top: 10px; font-size: 11px; font-weight: 700; color: var(--bleu); }
+
+  /* ---------- Visuel réseaux sociaux ---------- */
+  .social { left: 1332px; top: 200px; width: 180px; height: 225px; overflow: hidden; background: var(--bleu); color: #fff; padding: 14px; }
+  .social small { font-size: 10px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; opacity: .85; }
+  .social h3 { font-size: 21px; font-weight: 900; line-height: 1.05; margin: 4px 0 10px; letter-spacing: -.4px; }
+  .perf { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, .14); border-radius: 9px; padding: 6px 8px; margin-top: 6px; font-size: 12px; font-weight: 700; }
+  .perf .av { width: 22px; height: 22px; border-radius: 50%; background: #fff; flex: none; display: grid; place-items: center; color: var(--bleu); font-size: 10px; font-weight: 900; }
+  .perf b { margin-left: auto; color: #ffd8b0; font-weight: 900; }
+  .social .format { position: absolute; left: 14px; bottom: 12px; font-size: 10.5px; font-weight: 700; opacity: .8; }
+
+  /* ---------- Compo ---------- */
+  .compo { left: 930px; top: 344px; width: 380px; padding: 13px 16px; }
+  .compo .haut { display: flex; justify-content: space-between; align-items: baseline; }
+  .compo h3 { font-size: 15px; font-weight: 800; }
+  .compo .haut span { font-size: 11px; font-weight: 700; color: var(--gris); }
+  .joueurs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .j { text-align: center; font-size: 11px; font-weight: 700; }
+  .j .av { width: 36px; height: 36px; border-radius: 50%; margin: 0 auto 4px; background: var(--bleu-clair); color: var(--bleu); display: grid; place-items: center; font-weight: 900; font-size: 13px; position: relative; }
+  .j .av::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; background: var(--vert); }
+  .j.non .av::after { background: #d94040; }
+  .j.peut .av::after { background: var(--orange); }
+  .brulage { margin-top: 9px; font-size: 11px; font-weight: 700; color: var(--vert); }
+</style>
+</head>
+<body>
+
+  <!-- Identité -->
+  <div class="abs marque">
+    <img src="../../.wordpress-org/icon-256x256.png" alt="">
+    <h1>Mon Club TT</h1>
+  </div>
+  <p class="abs accroche">Le site et la vie de ton club de ping,<br><em>sur WordPress.</em></p>
+
+  <div class="abs modules">
+    <div class="module">
+      <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+      <div><b>Joueurs</b><span>classements, progressions</span></div>
+    </div>
+    <div class="module">
+      <div class="ico"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></div>
+      <div><b>Équipes</b><span>résultats, appli mobile</span></div>
+    </div>
+    <div class="module">
+      <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+      <div><b>Calendrier</b><span>dates, abonnement</span></div>
+    </div>
+    <div class="module">
+      <div class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 11l2 2 4-4"/></svg></div>
+      <div><b>Compos</b><span>dispos, brûlage, SMS</span></div>
+    </div>
+    <div class="module">
+      <div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="11" r="3.5"/><path d="M8 18h8"/></svg></div>
+      <div><b>Réseaux</b><span>visuels, Facebook, Instagram</span></div>
+    </div>
+    <div class="module pong">
+      <div class="ico"><svg viewBox="0 0 24 24"><circle cx="10" cy="9" r="6"/><path d="M6 13.5 3 19l2 2 5.5-3"/><circle cx="19" cy="18" r="2"/></svg></div>
+      <div><b>Pong</b><span>défi du jour, concours</span></div>
+    </div>
+  </div>
+
+  <!-- Appli d'équipe -->
+  <div class="abs tel">
+    <div class="ecran">
+      <div class="encoche"></div>
+      <div class="tete"><small>US Pongistes</small><strong>Équipe 3</strong></div>
+      <div class="bloc">
+        <h4>Poule B</h4>
+        <div class="ligne"><span><i>1</i>TT Rivière</span><span>17</span></div>
+        <div class="ligne club"><span><i>2</i>US Pongistes</span><span>16</span></div>
+        <div class="ligne"><span><i>3</i>AS Marais</span><span>13</span></div>
+        <div class="ligne"><span><i>4</i>CP Bastide</span><span>11</span></div>
+      </div>
+      <div class="bloc">
+        <h4>Journée 7</h4>
+        <div class="resultat nouveau"><span>US Pongistes</span><b>9 – 5</b></div>
+        <div class="resultat"><span>AS Marais</span><b>7 – 7</b></div>
+      </div>
+      <div class="pastille">2 nouveaux résultats depuis ta dernière visite</div>
+    </div>
+  </div>
+
+  <!-- Jeu de pong -->
+  <div class="carte jeu">
+    <svg viewBox="0 0 380 290" width="380" height="290">
+      <!-- séparations aux logos des partenaires -->
+      <g fill="#14305e" stroke="#24467d">
+        <rect x="18" y="64" width="80" height="26" rx="3"/><rect x="108" y="64" width="80" height="26" rx="3"/>
+        <rect x="198" y="64" width="80" height="26" rx="3"/><rect x="288" y="64" width="74" height="26" rx="3"/>
+      </g>
+      <g fill="#8ea6cf" font-family="Inter" font-size="9" font-weight="800" text-anchor="middle" letter-spacing="1">
+        <text x="58" y="80">PARTENAIRE</text><text x="148" y="80">PARTENAIRE</text>
+        <text x="238" y="80">PARTENAIRE</text><text x="325" y="80">PARTENAIRE</text>
+      </g>
+      <!-- table en perspective -->
+      <polygon points="96,112 284,112 356,262 24,262" fill="#0a3f9e"/>
+      <polygon points="100,108 280,108 350,252 30,252" fill="#1f6fe5"/>
+      <polyline points="100,108 280,108 350,252 30,252 100,108" fill="none" stroke="#fff" stroke-width="3"/>
+      <line x1="190" y1="108" x2="190" y2="252" stroke="#fff" stroke-width="1.5" opacity=".8"/>
+      <!-- filet -->
+      <polygon points="66,172 314,172 316,160 64,160" fill="rgba(255,255,255,.28)" stroke="#fff" stroke-width="1.5"/>
+      <!-- raquettes -->
+      <g transform="translate(140 124) rotate(-25)"><rect x="-3" y="10" width="6" height="16" rx="2" fill="#f28c28"/><circle r="13" fill="#e23b3b"/></g>
+      <g transform="translate(248 236) rotate(30)"><rect x="-4" y="16" width="8" height="22" rx="3" fill="#f28c28"/><circle r="20" fill="#e23b3b"/></g>
+      <!-- balle et traînée -->
+      <path d="M232 214 Q205 150 176 128" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".18"/>
+      <path d="M214 180 Q197 146 176 128" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".35"/>
+      <circle cx="176" cy="128" r="7" fill="#fff"/>
+      <!-- étincelles -->
+      <g stroke="#ffd166" stroke-width="2.5" stroke-linecap="round">
+        <line x1="248" y1="206" x2="256" y2="196"/><line x1="236" y1="204" x2="232" y2="193"/><line x1="260" y1="214" x2="271" y2="210"/>
+      </g>
+    </svg>
+    <span class="badge">Défi du jour</span>
+    <div class="marqueur"><div>11</div><div>9</div></div>
+  </div>
+
+  <!-- Calendrier -->
+  <div class="carte cal">
+    <small>Prochain tour</small>
+    <div class="date">
+      <div class="jour"><span>DÉC.</span><b>13</b></div>
+      <p>Grand Prix<em>Tour 2</em></p>
+    </div>
+    <div class="abo">＋ Abonnement agenda</div>
+  </div>
+
+  <!-- Visuel réseaux sociaux -->
+  <div class="carte social">
+    <small>Championnat · J7</small>
+    <h3>Top perfs</h3>
+    <div class="perf"><span class="av">LM</span>Léa M.<b>+42</b></div>
+    <div class="perf"><span class="av">TB</span>Théo B.<b>+37</b></div>
+    <div class="perf"><span class="av">NA</span>Nina A.<b>+29</b></div>
+    <div class="format">1080 × 1350 · prêt à poster</div>
+  </div>
+
+  <!-- Compo -->
+  <div class="carte compo">
+    <div class="haut"><h3>Compo · Équipe 2 · Journée 8</h3><span>samedi 17 h</span></div>
+    <div class="joueurs">
+      <div class="j"><div class="av">LM</div>Léa</div>
+      <div class="j"><div class="av">TB</div>Théo</div>
+      <div class="j peut"><div class="av">KD</div>Karim</div>
+      <div class="j non"><div class="av">NA</div>Nina</div>
+    </div>
+    <div class="brulage">✓ Brûlage vérifié · SMS prêt à envoyer</div>
+  </div>
+
+</body>
+</html>
