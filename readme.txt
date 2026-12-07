@@ -3,7 +3,7 @@ Contributors: robinos33
 Tags: table tennis, fftt, club, rankings, results
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.16.0
+Stable tag: 2.17.0
 Requires PHP: 8.4
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -88,6 +88,14 @@ Nothing, by default: reinstalling the plugin finds everything again. To erase al
 Yes. The plugin exposes six filters: `monclubtt_get_evenements`, `monclubtt_get_joueurs`, `monclubtt_get_equipes`, `monclubtt_get_classement_poule`, `monclubtt_get_rencontres_poule`, `monclubtt_get_feuille_rencontre`. See the documentation for usage.
 
 == Changelog ==
+
+= 2.17.0 =
+* Added: team management: a live search bar in the Availability tab filters players as you type, ignoring accents and case; empty sections disappear and an unavailable player found shows even if its section is folded
+* Added: team management: in the Availability tab, each player limited by the burn rules shows the highest team number they can still play in for the displayed round ("🔥 Éq. 2 max"), under rule 2 or a forfeit in the previous round; the cap that not-yet-validated line-ups of previous rounds would impose is flagged separately ("🔮")
+* Added: team management: a round can be played over two days. Next to each date, an optional second day (the Sunday of a championship weekend), shown as "sam. 19 – dim. 20 sept." in the app, on the magic link page and in the e-mail, and in full in SMS and the share image. The round stays the next one until its second day
+* Added: team management: on a two-day round, players answer for each day (two rows of buttons on the magic link page, two cells per round in the player sheet). When the answers differ, the app shows them next to the player; counters and squad distribution use an overall availability (available if either day is)
+* Changed: team management: round dates show in plain French in the app and on the magic link page ("sam. 19 sept.") instead of YYYY-MM-DD
+* Fixed: team management: rule 2 now only counts matches of rounds before the one studied; a match played later no longer burns the player retroactively, and a match in a team without a number no longer burns them everywhere
 
 = 2.16.0 =
 * Added: home screen team apps: the icon carries a band in the club's colours with the app's name ("ÉQUIPE 3", "DAMES 1", or the shortcode's nom_court), so installed teams no longer all look alike. Drawn by the server with GD from the club logo or the site icon; without GD, nothing changes
