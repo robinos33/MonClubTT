@@ -9,6 +9,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ### Ajouté
 
+- **Gestion des équipes › Dispos** : une barre de recherche filtre la liste des joueurs à chaque frappe, sans tenir compte des accents ni des majuscules (« helene » trouve « Hélène »). Les sections sans résultat disparaissent, et un indispo trouvé s'affiche même si sa section est repliée. Le bandeau du haut (dispos / places) reste le bilan de toute la journée.
 - **Gestion des équipes › Dispos** : chaque joueur limité par le brûlage porte le plus grand numéro d'équipe où il peut encore jouer à la journée affichée (« 🔥 Éq. 2 max »), au titre de la règle 2 ou d'un forfait de la journée précédente. Le plafond qu'imposeraient les compos pas encore validées des journées précédentes est signalé à part (« 🔮 »).
 
 ### Corrigé
