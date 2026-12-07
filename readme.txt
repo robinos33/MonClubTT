@@ -3,7 +3,7 @@ Contributors: robinos33
 Tags: table tennis, fftt, club, rankings, results
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.17.1
+Stable tag: 2.17.2
 Requires PHP: 8.4
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -88,6 +88,9 @@ Nothing, by default: reinstalling the plugin finds everything again. To erase al
 Yes. The plugin exposes six filters: `monclubtt_get_evenements`, `monclubtt_get_joueurs`, `monclubtt_get_equipes`, `monclubtt_get_classement_poule`, `monclubtt_get_rencontres_poule`, `monclubtt_get_feuille_rencontre`. See the documentation for usage.
 
 == Changelog ==
+
+= 2.17.2 =
+* Changed: team management: round dates are picked in a calendar (flatpickr, in French), one field per round: one click for a single day, two clicks for a weekend ("sam. 19 – dim. 20 déc. 2026"), with a clear link. Replaces the separate first-day / second-day fields, which still show if the script does not load; stored data is unchanged
 
 = 2.17.1 =
 * Fixed: team management: critical error on the Teams settings tab, the app and the magic link since 2.17.0; the round dates class was not loaded by the module
