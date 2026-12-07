@@ -51,13 +51,14 @@ class AvailabilityController
         $round    = (int) $request->get_param('round');
         $status   = sanitize_text_field($request->get_param('status') ?? 'unknown');
         $comment  = sanitize_textarea_field($request->get_param('comment') ?? '');
+        $jour     = (int) $request->get_param('jour') === 2 ? 2 : 1;
 
         if (! in_array($status, Availability::VALID_STATUSES, true)) {
             return new WP_REST_Response(['message' => __('Statut invalide.', 'mon-club-tt')], 400);
         }
 
         $repo = new AvailabilityRepository();
-        $repo->save($playerId, $season, $phase, $round, $status, $comment);
+        $repo->save($playerId, $season, $phase, $round, $status, $comment, $jour);
 
         return new WP_REST_Response(['success' => true], 200);
     }

@@ -29,11 +29,23 @@
 
   // « samedi 8 novembre » : la date ISO des réglages se lit mal dans un SMS.
   // Une valeur qui n'est pas une date ISO passe telle quelle.
-  function formatDate(iso) {
+  // Avec un 2e jour (journée sur le week-end) : « samedi 8 et dimanche
+  // 9 novembre », « samedi 31 octobre et dimanche 1 novembre ».
+  function formatDate(iso, fin) {
+    var d = parse(iso);
+    if (!d) return iso || '';
+    var long = { weekday: 'long', day: 'numeric', month: 'long' };
+    var f = fin && fin > iso ? parse(fin) : null;
+    if (!f) return d.toLocaleDateString('fr-FR', long);
+    var first = d.getMonth() === f.getMonth()
+      ? d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' })
+      : d.toLocaleDateString('fr-FR', long);
+    return first + ' et ' + f.toLocaleDateString('fr-FR', long);
+  }
+
+  function parse(iso) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
-    if (!m) return iso || '';
-    var d = new Date(+m[1], +m[2] - 1, +m[3]);
-    return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
   }
 
   function href(phone, text) {

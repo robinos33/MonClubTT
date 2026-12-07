@@ -28,6 +28,8 @@ class DataExporter
         'monclubtt_ge_sms_template_confirmation',
         'monclubtt_ge_journee_dates_p1',
         'monclubtt_ge_journee_dates_p2',
+        'monclubtt_ge_journee_dates_fin_p1',
+        'monclubtt_ge_journee_dates_fin_p2',
         'monclubtt_ge_last_sync',
         'monclubtt_ge_last_appearance_import',
     ];

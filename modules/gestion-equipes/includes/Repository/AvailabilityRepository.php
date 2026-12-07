@@ -126,9 +126,28 @@ class AvailabilityRepository
         wp_cache_flush_group(self::CACHE_GROUP);
     }
 
-    public function save(int $playerId, string $season, int $phase, int $round, string $status, string $comment = ''): void
+    /**
+     * @param int $jour 1 : la journée (ou son 1er jour) ; 2 : le 2e jour d'une
+     *                  journée sur le week-end, qui ne touche ni au 1er jour ni au commentaire.
+     */
+    public function save(int $playerId, string $season, int $phase, int $round, string $status, string $comment = '', int $jour = 1): void
     {
         global $wpdb;
+
+        if ($jour === 2) {
+            $wpdb->query($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                "INSERT INTO {$this->table} (player_id, season, phase, round, status_fin, comment)" . // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                " VALUES (%d, %s, %d, %d, %s, '')" .
+                " ON DUPLICATE KEY UPDATE status_fin = VALUES(status_fin), updated_at = NOW()",
+                $playerId,
+                $season,
+                $phase,
+                $round,
+                $status
+            ));
+            wp_cache_flush_group(self::CACHE_GROUP);
+            return;
+        }
 
         $wpdb->query($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             "INSERT INTO {$this->table} (player_id, season, phase, round, status, comment)" . // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared

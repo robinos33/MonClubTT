@@ -48,11 +48,11 @@ class AuditLookup
         return null;
     }
 
-    public function availabilityStatus(int $playerId, string $season, int $phase, int $round): string
+    public function availabilityStatus(int $playerId, string $season, int $phase, int $round, int $jour = 1): string
     {
         foreach ((new AvailabilityRepository())->findByPlayer($playerId, $season) as $availability) {
             if ($availability->phase === $phase && $availability->round === $round) {
-                return $availability->status;
+                return $jour === 2 ? $availability->statusFin : $availability->status;
             }
         }
         return 'unknown';

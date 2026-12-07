@@ -70,6 +70,7 @@ class SeasonController
 
         // Remise à zéro des dates de la phase
         update_option('monclubtt_ge_journee_dates_p' . $phase, array_fill(0, 7, ''));
+        update_option('monclubtt_ge_journee_dates_fin_p' . $phase, array_fill(0, 7, ''));
 
         return new WP_REST_Response([
             'success'          => true,

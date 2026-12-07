@@ -12,6 +12,22 @@
     return team.code || team.id || '';
   }
 
+  /**
+   * Dispo d'ensemble d'une réponse ({ status, status_fin }) ou null. Sur une
+   * journée de deux jours (hasFin) : dispo si l'un des jours l'est, sans
+   * réponse s'il manque un jour, indispo si les deux le sont, incertain sinon.
+   */
+  function availability(a, hasFin) {
+    if (!a) return 'unknown';
+    var s1 = a.status || 'unknown';
+    if (!hasFin) return s1;
+    var s2 = a.status_fin || 'unknown';
+    if (s1 === 'available' || s2 === 'available') return 'available';
+    if (s1 === 'unknown' || s2 === 'unknown') return 'unknown';
+    if (s1 === 'unavailable' && s2 === 'unavailable') return 'unavailable';
+    return 'uncertain';
+  }
+
   function byRanking(a, b) {
     return (b.player.ranking || 0) - (a.player.ranking || 0);
   }
@@ -24,6 +40,7 @@
    *   compositions     — les slots de la journée, toutes équipes
    *   teams            — dans l'ordre d'affichage
    *   forfeits         — { codeÉquipe: true } pour la journée, facultatif
+   *   hasFin           — la journée se joue sur deux jours, facultatif
    *
    * Chaque entrée est { player, team } : team est le code de l'équipe où le
    * joueur est placé, ou null. Un joueur n'est placé qu'une fois par journée
@@ -37,7 +54,7 @@
 
     var status = {};
     (input.availabilities || []).forEach(function (a) {
-      if (Number(a.phase) === phase && Number(a.round) === round) status[String(a.player_id)] = a.status;
+      if (Number(a.phase) === phase && Number(a.round) === round) status[String(a.player_id)] = availability(a, !!input.hasFin);
     });
 
     var teamOf = {};
@@ -99,5 +116,5 @@
     return ofPhase && playing[String(ofPhase.player_id)] ? ofPhase.player_id : null;
   }
 
-  w.TTPRoster = { group: group, captain: captain };
+  w.TTPRoster = { group: group, captain: captain, availability: availability };
 })(window);

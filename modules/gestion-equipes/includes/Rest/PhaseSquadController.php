@@ -6,6 +6,7 @@ namespace MonClubTT\GestionEquipes\Rest;
 
 use WP_REST_Request;
 use WP_REST_Response;
+use MonClubTT\GestionEquipes\Domain\JourneeDates;
 use MonClubTT\GestionEquipes\Repository\PhaseSquadRepository;
 use MonClubTT\GestionEquipes\Repository\AvailabilityRepository;
 use MonClubTT\GestionEquipes\Repository\TeamCompositionRepository;
@@ -153,7 +154,7 @@ class PhaseSquadController
         // Index: [playerId][round] => status
         $availIndex = [];
         foreach ($allAvails as $av) {
-            $availIndex[$av->playerId][$av->round] = $av->status;
+            $availIndex[$av->playerId][$av->round] = $av->combined(JourneeDates::aDeuxJours($phase, $av->round));
         }
 
         $placed = 0;

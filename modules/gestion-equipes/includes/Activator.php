@@ -62,6 +62,7 @@ class Activator
             phase     tinyint(1)          NOT NULL DEFAULT 1,
             round     tinyint(2)          NOT NULL DEFAULT 1,
             status    enum('available','unavailable','uncertain','unknown') NOT NULL DEFAULT 'unknown',
+            status_fin enum('available','unavailable','uncertain','unknown') NOT NULL DEFAULT 'unknown',
             comment   text                NOT NULL,
             created_at datetime           NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at datetime           NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

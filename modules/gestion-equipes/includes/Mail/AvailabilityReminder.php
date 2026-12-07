@@ -123,7 +123,7 @@ class AvailabilityReminder
     private function hasAnswered(AvailabilityRepository $repository, int $playerId, string $season): bool
     {
         foreach ($repository->findByPlayer($playerId, $season) as $availability) {
-            if ($availability->status !== Availability::STATUS_UNKNOWN) {
+            if ($availability->status !== Availability::STATUS_UNKNOWN || $availability->statusFin !== Availability::STATUS_UNKNOWN) {
                 return true;
             }
         }

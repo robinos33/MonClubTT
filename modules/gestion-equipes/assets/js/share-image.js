@@ -72,10 +72,13 @@
       String(date.getDate()).padStart(2, '0');
   }
 
-  function formatDay(iso) {
+  // « samedi 8 novembre », ou « samedi 8 et dimanche 9 novembre » pour une
+  // journée sur deux jours.
+  function formatDay(iso, fin) {
     if (!iso) return '';
     var d = new Date(iso + 'T12:00:00');
     if (isNaN(d.getTime())) return String(iso);
+    if (w.TTPSms) return w.TTPSms.formatDate(iso, fin);
     return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
@@ -86,7 +89,7 @@
 
   /**
    * input :
-   *   clubName, phase (1|2), round, date (AAAA-MM-JJ), generatedAt (Date)
+   *   clubName, phase (1|2), round, date (AAAA-MM-JJ), fin (2e jour, AAAA-MM-JJ ou ''), generatedAt (Date)
    *   teams          — cfg.teams, dans l'ordre d'affichage
    *   compositions   — les slots de la journée, toutes équipes
    *   players, availabilities
@@ -108,7 +111,7 @@
 
     var avail = {};
     (input.availabilities || []).forEach(function (a) {
-      if (Number(a.phase) === phase && Number(a.round) === round) avail[String(a.player_id)] = a.status;
+      if (Number(a.phase) === phase && Number(a.round) === round) avail[String(a.player_id)] = w.TTPRoster.availability(a, !!input.hasFin);
     });
     function availOf(id) { return avail[String(id)] || 'unknown'; }
 
@@ -161,7 +164,7 @@
     return {
       title: input.clubName || 'Mon Club TT',
       subtitle: 'Journée ' + round + ' · Phase ' + phase,
-      date: formatDay(input.date),
+      date: formatDay(input.date, input.fin),
       counter: chip(
         complete + '/' + playing.length + ' compos' + (forfeits ? ' · ' + forfeits + ' forfait' + (forfeits > 1 ? 's' : '') : ''),
         complete === playing.length ? 'ok' : 'warn'
