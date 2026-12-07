@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Ajouté
+
+- **Gestion des équipes › Dispos** : chaque joueur limité par le brûlage porte le plus grand numéro d'équipe où il peut encore jouer à la journée affichée (« 🔥 Éq. 2 max »), au titre de la règle 2 ou d'un forfait de la journée précédente. Le plafond qu'imposeraient les compos pas encore validées des journées précédentes est signalé à part (« 🔮 »).
+
+### Corrigé
+
+- **Gestion des équipes** : la règle 2 ne compte plus que les rencontres des journées antérieures à celle étudiée. Une rencontre jouée plus tard brûlait rétroactivement le joueur sur une journée déjà passée ; une rencontre dans une équipe sans numéro ne le brûle plus partout.
+
 ## [2.16.0] — 2026-11-29
 
 ### Ajouté

@@ -86,7 +86,7 @@ final class BurnageChecker
         $teamRank = self::extractTeamRank($teamCode);
 
         if ($teamRank !== null) {
-            $status = $this->checkRule2($season, $phase, $playerId, $teamRank)
+            $status = $this->checkRule2($season, $phase, $round, $playerId, $teamRank)
                 ?? $this->checkRule3($season, $phase, $round, $teamCode, $teamRank, $playerId)
                 ?? $this->checkForfeitPreviousRound($season, $phase, $round, $teamRank, $playerId);
             if ($status !== null) {
@@ -236,19 +236,51 @@ final class BurnageChecker
         return '';
     }
 
-    private function checkRule2(string $season, int $phase, int $playerId, int $teamRank): ?BurnageStatus
+    /**
+     * Plus grand numéro d'équipe dans lequel le joueur peut encore jouer à
+     * cette journée, ou null s'il n'est limité par aucun numéro.
+     *
+     * Ne couvre que les règles qui fixent un plafond au joueur lui-même :
+     * règle 2 et forfait à la journée précédente. La règle 3, les points
+     * minimum et la limite d'étrangers dépendent de l'équipe ou de sa
+     * composition : ils restent vérifiés par statusFor().
+     *
+     * @return array{rank: int, reason: string}|null
+     */
+    public function maxTeamRankFor(string $season, int $phase, int $round, int $playerId): ?array
     {
-        $appearances = $this->appearances->findByPlayerAndPhase($season, $phase, $playerId);
-        if (count($appearances) < 2) {
-            return null;
+        $ceiling = null;
+
+        $rule2 = $this->rule2Ceiling($season, $phase, $round, $playerId);
+        if ($rule2 !== null) {
+            $ceiling = ['rank' => $rule2, 'reason' => 'rule2'];
         }
 
+        $forfeit = $this->forfeitCeiling($season, $phase, $round, $playerId);
+        if ($forfeit !== null && ($ceiling === null || $forfeit < $ceiling['rank'])) {
+            $ceiling = ['rank' => $forfeit, 'reason' => 'forfeit'];
+        }
+
+        return $ceiling;
+    }
+
+    /**
+     * Rang plafond N de la règle 2 : le plus petit N tel que le joueur ait
+     * disputé au moins 2 journées, avant celle-ci, à un rang <= N.
+     */
+    private function rule2Ceiling(string $season, int $phase, int $round, int $playerId): ?int
+    {
         // Pour chaque journée distincte, on retient le rang le plus fort (numériquement le plus petit) atteint.
+        // Seules les journées antérieures comptent : une rencontre jouée plus
+        // tard ne brûle pas rétroactivement le joueur à cette journée.
         $bestRankByRound = [];
-        foreach ($appearances as $appearance) {
-            $round = $appearance->round;
-            if (! isset($bestRankByRound[$round]) || $appearance->teamRank < $bestRankByRound[$round]) {
-                $bestRankByRound[$round] = $appearance->teamRank;
+        foreach ($this->appearances->findByPlayerAndPhase($season, $phase, $playerId) as $appearance) {
+            $r = $appearance->round;
+            if ($r >= $round || $appearance->teamRank <= 0) {
+                continue;
+            }
+            if (! isset($bestRankByRound[$r]) || $appearance->teamRank < $bestRankByRound[$r]) {
+                $bestRankByRound[$r] = $appearance->teamRank;
             }
         }
 
@@ -259,11 +291,43 @@ final class BurnageChecker
         $ranks = array_values($bestRankByRound);
         sort($ranks);
 
-        // Une fois trié, le rang plafond N est le 2e rang le plus fort rencontré :
-        // c'est le plus petit N tel qu'au moins 2 journées aient été jouées à un rang <= N.
-        $ceiling = $ranks[1];
+        return $ranks[1];
+    }
 
-        if ($teamRank > $ceiling) {
+    /**
+     * Rang de l'équipe forfait à cette journée dans laquelle le joueur a joué
+     * la journée précédente (FFTT II.112.2) : il ne peut pas jouer plus bas.
+     */
+    private function forfeitCeiling(string $season, int $phase, int $round, int $playerId): ?int
+    {
+        if ($round < 2) {
+            return null;
+        }
+
+        $forfeitCodes = array_flip($this->forfeits->teamsForRound($season, $phase, $round));
+        if ($forfeitCodes === []) {
+            return null;
+        }
+
+        $ceiling = null;
+        foreach ($this->appearances->findByPhaseAndRound($season, $phase, $round - 1) as $appearance) {
+            if ($appearance->playerId !== $playerId || ! isset($forfeitCodes[$appearance->teamCode])) {
+                continue;
+            }
+            $rank = self::extractTeamRank($appearance->teamCode);
+            if ($rank !== null && ($ceiling === null || $rank < $ceiling)) {
+                $ceiling = $rank;
+            }
+        }
+
+        return $ceiling;
+    }
+
+    private function checkRule2(string $season, int $phase, int $round, int $playerId, int $teamRank): ?BurnageStatus
+    {
+        $ceiling = $this->rule2Ceiling($season, $phase, $round, $playerId);
+
+        if ($ceiling !== null && $teamRank > $ceiling) {
             return new BurnageStatus(
                 true,
                 'rule2',

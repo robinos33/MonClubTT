@@ -68,6 +68,12 @@ class MatchAppearanceController
             'callback'            => [$this, 'getBurnageStatus'],
             'permission_callback' => [$this, 'canRead'],
         ]);
+
+        register_rest_route(self::NS, '/burnage/ceilings', [
+            'methods'             => 'GET',
+            'callback'            => [$this, 'getBurnageCeilings'],
+            'permission_callback' => [$this, 'canRead'],
+        ]);
     }
 
     public function getValidationStatus(WP_REST_Request $request): WP_REST_Response
@@ -222,17 +228,7 @@ class MatchAppearanceController
         }
 
         $checker   = new BurnageChecker();
-        $projected = new BurnageChecker(
-            new ProjectedAppearanceHistory(
-                new MatchAppearanceRepository(),
-                new TeamCompositionRepository(),
-                new ValidatedRoundRepository(),
-                new TeamForfeitRepository(),
-                $season,
-                $phase,
-                $round
-            )
-        );
+        $projected = self::projectedChecker($season, $phase, $round);
 
         $result = [];
         foreach ($playerIds as $playerId) {
@@ -250,6 +246,61 @@ class MatchAppearanceController
         }
 
         return new WP_REST_Response($result, 200);
+    }
+
+    /**
+     * Plus grand numéro d'équipe où chaque joueur peut encore jouer à une
+     * journée, toutes équipes confondues (onglet Dispos).
+     *
+     * `max_rank` (null : aucun plafond) et `reason` (rule2 | forfeit) ne
+     * tiennent compte que des journées validées. `projected` vaut
+     * {max_rank, reason} quand les compositions non validées des journées
+     * précédentes, jouées comme prévu, abaisseraient ce plafond ; sinon null.
+     */
+    public function getBurnageCeilings(WP_REST_Request $request): WP_REST_Response
+    {
+        $season    = sanitize_text_field($request->get_param('season') ?? get_option('monclubtt_ge_active_season', ''));
+        $phase     = (int) ($request->get_param('phase') ?? get_option('monclubtt_ge_active_phase', 1));
+        $round     = (int) $request->get_param('round');
+        $playerIds = array_filter(array_map('intval', explode(',', (string) ($request->get_param('player_ids') ?? ''))));
+
+        if (! $season || ! $round || ! $playerIds) {
+            return new WP_REST_Response([], 200);
+        }
+
+        $checker   = new BurnageChecker();
+        $projected = self::projectedChecker($season, $phase, $round);
+
+        $result = [];
+        foreach ($playerIds as $playerId) {
+            $ceiling          = $checker->maxTeamRankFor($season, $phase, $round, $playerId);
+            $projectedCeiling = $projected->maxTeamRankFor($season, $phase, $round, $playerId);
+
+            $result[$playerId] = [
+                'max_rank'  => $ceiling['rank'] ?? null,
+                'reason'    => $ceiling['reason'] ?? null,
+                'projected' => $projectedCeiling !== null && ($ceiling === null || $projectedCeiling['rank'] < $ceiling['rank'])
+                    ? ['max_rank' => $projectedCeiling['rank'], 'reason' => $projectedCeiling['reason']]
+                    : null,
+            ];
+        }
+
+        return new WP_REST_Response($result, 200);
+    }
+
+    private static function projectedChecker(string $season, int $phase, int $round): BurnageChecker
+    {
+        return new BurnageChecker(
+            new ProjectedAppearanceHistory(
+                new MatchAppearanceRepository(),
+                new TeamCompositionRepository(),
+                new ValidatedRoundRepository(),
+                new TeamForfeitRepository(),
+                $season,
+                $phase,
+                $round
+            )
+        );
     }
 
     /**

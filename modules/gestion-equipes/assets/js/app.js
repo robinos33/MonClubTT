@@ -60,7 +60,7 @@
     playerEdit: false, editPhone: '', editEmail: '', editNotes: '', editSaving: false,
     deleteConfirm: null, wipeConfirm: null,
     squads: [], squadLoading: false, squadPickerTeam: null, squadPickerQ: '',
-    burnage: {}, validations: {}, forfeits: {},
+    burnage: {}, ceilings: {}, validations: {}, forfeits: {},
     teams: cfg.teams || [],
     journees: buildJournees(cfg.phase || 0),
     pwaPrompt: null, pwaIos: false, pwaDismissed: !!localStorage.getItem('ttp-pwa-dismissed'),
@@ -287,7 +287,31 @@
       });
   }
 
+  // Plafond de brûlage de chaque joueur à une journée, toutes équipes confondues (onglet Dispos).
+  function ceilingKey(round) {
+    return 'p' + (S.phase + 1) + '_r' + round;
+  }
+
+  function fetchCeilings(round) {
+    var key = ceilingKey(round);
+    var ids = S.players.map(function (p) { return p.id; }).join(',');
+    return apiFetch('/burnage/ceilings?season=' + encodeURIComponent(cfg.season || '') +
+             '&phase=' + (S.phase + 1) + '&round=' + round + '&player_ids=' + ids)
+      .then(function (res) {
+        var c = Object.assign({}, S.ceilings);
+        c[key] = res || {};
+        S.ceilings = c;
+        return c[key];
+      });
+  }
+
   function loadBurnageContext(teamCode, round) {
+    if (round && S.players.length && S.ceilings[ceilingKey(round)] === undefined) {
+      S.ceilings[ceilingKey(round)] = null; // en cours : pas de 2e requête
+      fetchCeilings(round).then(function () { render(); }).catch(function () {
+        delete S.ceilings[ceilingKey(round)];
+      });
+    }
     if (!teamCode || !round) return;
     var key = burnageKey(teamCode, round);
     var ph  = S.phase + 1;
@@ -315,7 +339,7 @@
       body: JSON.stringify({ season: cfg.season || '', phase: S.phase + 1, round: round, team_code: teamCode })
     }).then(function () {
       var v = Object.assign({}, S.validations); v[burnageKey(teamCode, round)] = true;
-      setState({ validations: v, burnage: burnageBefore(round) });
+      setState({ validations: v, burnage: burnageBefore(round), ceilings: ceilingsUpTo(round) });
       loadBurnageContext(teamCode, round);
     }).catch(function (err) { alert('Erreur : ' + err.message); });
   }
@@ -327,7 +351,7 @@
       body: JSON.stringify({ season: cfg.season || '', phase: S.phase + 1, round: round, team_code: teamCode })
     }).then(function () {
       var v = Object.assign({}, S.validations); v[burnageKey(teamCode, round)] = false;
-      setState({ validations: v, burnage: burnageBefore(round) });
+      setState({ validations: v, burnage: burnageBefore(round), ceilings: ceilingsUpTo(round) });
       loadBurnageContext(teamCode, round);
     }).catch(function (err) { alert('Erreur : ' + err.message); });
   }
@@ -366,7 +390,7 @@
       if (declared) map[burnageKey(teamCode, round)] = true; else delete map[burnageKey(teamCode, round)];
       fo['p' + ph] = map;
       // Un forfait change la qualification des autres équipes : tout le brûlage est à recalculer.
-      setState({ forfeits: fo, burnage: {} });
+      setState({ forfeits: fo, burnage: {}, ceilings: {} });
       loadBurnageContext(currentTeamCode(), S.journeeN);
     }).catch(function (err) { alert('Erreur : ' + err.message); });
   }
@@ -382,6 +406,18 @@
     return b;
   }
 
+  // Plafonds en cache jusqu'à `round` inclus : ils ne dépendent que des
+  // journées antérieures, donc une journée validée ou recomposée ne change
+  // que ceux des journées suivantes.
+  function ceilingsUpTo(round) {
+    var c = {};
+    Object.keys(S.ceilings).forEach(function (key) {
+      var m = /_r(\d+)$/.exec(key);
+      if (m && Number(m[1]) <= round && S.ceilings[key]) c[key] = S.ceilings[key];
+    });
+    return c;
+  }
+
   function assignSlot(teamCode, slotNum, playerId) {
     var ph = S.phase + 1, rn = S.journeeN, se = cfg.season || '';
     var compos = S.compositions.filter(function (c) {
@@ -393,7 +429,7 @@
     });
     compos.push({ team_code: teamCode, slot_number: slotNum, player_id: playerId, phase: ph, round: rn, season: se });
     // Le brûlage projeté des journées suivantes compte cette composition.
-    setRoundCompositions(compos, { picker: null, pickerQ: '', burnage: burnageBefore(rn) });
+    setRoundCompositions(compos, { picker: null, pickerQ: '', burnage: burnageBefore(rn), ceilings: ceilingsUpTo(rn) });
     apiFetch('/compositions', {
       method: 'POST',
       body: JSON.stringify({ team_code: teamCode, slot_number: slotNum, player_id: playerId, phase: ph, round: rn, season: se })
@@ -408,7 +444,7 @@
       return (c.team_code === teamCode && c.slot_number === slotNum)
         ? Object.assign({}, c, { player_id: null }) : c;
     });
-    setRoundCompositions(compos, { burnage: burnageBefore(rn) });
+    setRoundCompositions(compos, { burnage: burnageBefore(rn), ceilings: ceilingsUpTo(rn) });
     apiFetch('/compositions', {
       method: 'DELETE',
       body: JSON.stringify({ team_code: teamCode, slot_number: slotNum, phase: ph, round: rn, season: se })
@@ -1065,6 +1101,28 @@
     return h + '</div></div>';
   }
 
+  // Plus grand numéro d'équipe où le joueur peut jouer à la journée affichée
+  // (règle 2, forfait de la journée précédente). Rien s'il n'est pas limité.
+  var CEILING_REASONS = {
+    rule2: 'a disputé 2 rencontres dans une équipe de ce numéro ou inférieur',
+    forfeit: 'a joué la journée précédente dans une équipe forfait à cette journée'
+  };
+
+  function ceilingBadge(playerId, dark) {
+    var c = (S.ceilings[ceilingKey(S.journeeN)] || {})[playerId];
+    if (!c) return '';
+    var real = c.max_rank !== null && c.max_rank !== undefined;
+    var ceil = real ? c : c.projected;
+    if (!ceil) return '';
+    var title = (real ? 'Ne peut plus jouer au-delà de l’équipe ' : 'Si les compos précédentes se jouent comme prévu, ne pourra plus jouer au-delà de l’équipe ') +
+      ceil.max_rank + ' : ' + (CEILING_REASONS[ceil.reason] || 'brûlage') + '.';
+    if (real && c.projected) {
+      title += ' Si les compos précédentes se jouent comme prévu : équipe ' + c.projected.max_rank + ' maximum.';
+    }
+    var label = (real ? '🔥' : '🔮') + ' Éq. ' + ceil.max_rank + ' max' + (real && c.projected ? ' (🔮 ' + c.projected.max_rank + ')' : '');
+    return '<span title="' + esc(title) + '" style="flex-shrink:0">' + badge(label, real ? 'danger' : 'warn', dark, true) + '</span>';
+  }
+
   function disposRow(e, dark, smsDate) {
     var t = tk(dark);
     var p = e.player;
@@ -1075,6 +1133,7 @@
         '<span style="font-size:13px;font-weight:600;color:' + t.ink + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((p.first_name || '') + ' ' + (p.last_name || '')) + '</span>' +
         '<span style="font-size:11px;color:' + t.ink2 + ';flex-shrink:0">' + (p.ranking || 0) + '</span>' +
       '</button>';
+    h += ceilingBadge(p.id, dark);
     if (e.team) {
       h += '<span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:' + ((team && team.color) || C.pri) + ';color:white;flex-shrink:0">' + esc(e.team) + '</span>';
     }
@@ -2371,7 +2430,7 @@
         break;
       case 'bulk-generate':      sendMagicLinks(); break;
       case 'bulk-result-close':  setState({ bulkResult: null }); break;
-      case 'dispos-open':           setState({ disposOpen: true }); break;
+      case 'dispos-open':           setState({ disposOpen: true }); loadBurnageContext(currentTeamCode(), S.journeeN); break;
       case 'dispos-unavail-toggle': setState({ disposUnavailOpen: !S.disposUnavailOpen }); break;
       case 'rules-open':         setState({ rulesOpen: true }); break;
       case 'rules-close':        setState({ rulesOpen: false, rulesDetail: {} }); break;
