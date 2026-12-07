@@ -48,6 +48,7 @@ if ( ! function_exists( 'monclubtt_ge_charger' ) ) {
         foreach ( array(
             'Domain/Player.php',
             'Domain/Availability.php',
+            'Domain/JourneeDates.php',
             'Domain/TeamComposition.php',
             'Domain/MagicLink.php',
             'Domain/Division.php',
