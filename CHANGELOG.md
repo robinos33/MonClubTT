@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.17.1] — 2026-12-07
+
+### Corrigé
+
+- **Gestion des équipes** : erreur critique sur l'onglet Équipes des réglages, l'application et le lien magique depuis la 2.17.0. La classe des dates de journée n'était pas chargée par le module.
+
 ## [2.17.0] — 2026-12-07
 
 ### Ajouté

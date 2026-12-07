@@ -3,7 +3,7 @@ Contributors: robinos33
 Tags: table tennis, fftt, club, rankings, results
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.17.0
+Stable tag: 2.17.1
 Requires PHP: 8.4
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -88,6 +88,9 @@ Nothing, by default: reinstalling the plugin finds everything again. To erase al
 Yes. The plugin exposes six filters: `monclubtt_get_evenements`, `monclubtt_get_joueurs`, `monclubtt_get_equipes`, `monclubtt_get_classement_poule`, `monclubtt_get_rencontres_poule`, `monclubtt_get_feuille_rencontre`. See the documentation for usage.
 
 == Changelog ==
+
+= 2.17.1 =
+* Fixed: team management: critical error on the Teams settings tab, the app and the magic link since 2.17.0; the round dates class was not loaded by the module
 
 = 2.17.0 =
 * Added: team management: a live search bar in the Availability tab filters players as you type, ignoring accents and case; empty sections disappear and an unavailable player found shows even if its section is folded
