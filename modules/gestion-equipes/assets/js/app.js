@@ -50,7 +50,7 @@
     dark: false, phase: cfg.phase || 0,
     journeeN: 3, playerId: null,
     activeTeamI: 0,
-    disposOpen: false, disposUnavailOpen: false,
+    disposOpen: false, disposUnavailOpen: false, disposQ: '',
     offline: !navigator.onLine,
     players: [], availabilities: [], compositions: [], phaseCompositions: [],
     loading: true, syncing: false, loadError: null, syncError: null,
@@ -509,6 +509,12 @@
     apiFetch('/phase-squads?season=' + encodeURIComponent(cfg.season || '') + '&phase=' + (S.phase + 1))
       .then(function (res) { setState({ squads: res || [] }); })
       .catch(function () {});
+  }
+
+  // Minuscules sans accents : « helene » trouve « Hélène ».
+  function foldText(s) {
+    s = String(s || '').toLowerCase();
+    return s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s;
   }
 
   function filteredPlayers() {
@@ -1027,6 +1033,25 @@
     });
     var jDate = (S.journees[round - 1] || {}).date || '';
 
+    // Filtre par nom : les sections ne gardent que les correspondances,
+    // le bandeau du haut reste le bilan de toute la journée.
+    var q = foldText(S.disposQ.trim());
+    var keep = function (entries) {
+      if (!q) return entries;
+      return entries.filter(function (e) {
+        return foldText((e.player.first_name || '') + ' ' + (e.player.last_name || '')).indexOf(q) !== -1;
+      });
+    };
+    var sections = [
+      ['✅ Dispo, non placés', keep(g.free), {}],
+      ['✅ Dispo, placés', keep(g.placed), {}],
+      ['❓ Incertains', keep(g.uncertain), {}],
+      // Ceux à relancer : le SMS de la fiche joueur, pour cette journée.
+      ['⚪ Non renseignés', keep(g.unknown), { smsDate: jDate }],
+      // En recherche, les indispos trouvés s'affichent même si la section est repliée.
+      ['🚫 Indispo', keep(g.unavailable), { collapsed: !q && !S.disposUnavailOpen }]
+    ];
+
     var short = g.available < g.places;
     var detail = g.unknown.length + ' sans réponse' +
       (g.uncertain.length ? ' · ' + g.uncertain.length + ' incertain' + (g.uncertain.length > 1 ? 's' : '') : '');
@@ -1036,12 +1061,22 @@
       '<div style="font-size:12px;color:' + t.ink2 + ';margin-top:2px">' + detail + '</div>' +
     '</div>';
 
-    h += disposSection('✅ Dispo, non placés', g.free, dark);
-    h += disposSection('✅ Dispo, placés', g.placed, dark);
-    h += disposSection('❓ Incertains', g.uncertain, dark);
-    // Ceux à relancer : le SMS de la fiche joueur, pour cette journée.
-    h += disposSection('⚪ Non renseignés', g.unknown, dark, { smsDate: jDate });
-    h += disposSection('🚫 Indispo', g.unavailable, dark, { collapsed: !S.disposUnavailOpen });
+    h += '<div style="display:flex;align-items:center;gap:8px;background:' + t.surf + ';border:1px solid ' + t.bord + ';border-radius:10px;padding:8px 12px;margin-bottom:12px">' +
+      '<span style="font-size:13px;opacity:0.6">🔍</span>' +
+      '<input data-input="dispos-search" type="search" value="' + esc(S.disposQ) + '" placeholder="Rechercher un joueur…" aria-label="Rechercher un joueur" autocomplete="off" style="flex:1;min-width:0;border:none;background:transparent;outline:none;color:' + t.ink + ';font-size:13px">' +
+      (S.disposQ ? '<button data-action="dispos-search-clear" aria-label="Effacer la recherche" style="border:none;background:none;color:' + t.ink2 + ';cursor:pointer;font-size:14px;padding:0;line-height:1">✕</button>' : '') +
+    '</div>';
+
+    var found = 0;
+    sections.forEach(function (sec) {
+      found += sec[1].length;
+      // En recherche, une section vide n'apporte rien : on la masque.
+      if (q && !sec[1].length) return;
+      h += disposSection(sec[0], sec[1], dark, sec[2]);
+    });
+    if (q && !found) {
+      h += '<div style="padding:24px;text-align:center;color:' + t.ink2 + ';font-size:13px">Aucun joueur trouvé</div>';
+    }
     h += '</div>';
     return h;
   }
@@ -1961,6 +1996,9 @@
     } else if (prevInput === 'search' && S.screen === 'joueurs') {
       var si = root.querySelector('[data-input="search"]');
       if (si) { si.focus(); try { si.setSelectionRange(S.searchQ.length, S.searchQ.length); } catch (e) {} }
+    } else if (prevInput === 'dispos-search' && S.disposOpen) {
+      var ds = root.querySelector('[data-input="dispos-search"]');
+      if (ds) { ds.focus(); try { ds.setSelectionRange(S.disposQ.length, S.disposQ.length); } catch (e) {} }
     } else if (prevInput === 'edit-phone') {
       var ef = root.querySelector('[data-input="edit-phone"]');
       if (ef) { ef.focus(); try { ef.setSelectionRange(ef.value.length, ef.value.length); } catch (e) {} }
@@ -1974,6 +2012,8 @@
     root.addEventListener('click', handleClick);
     var inp = root.querySelector('[data-input="search"]');
     if (inp) inp.addEventListener('input', function (e) { S.searchQ = e.target.value; render(); });
+    var ds = root.querySelector('[data-input="dispos-search"]');
+    if (ds) ds.addEventListener('input', function (e) { S.disposQ = e.target.value; render(); });
     var pi = root.querySelector('[data-input="picker-search"]');
     if (pi) pi.addEventListener('input', function (e) { S.pickerQ = e.target.value; render(); });
     var sp = root.querySelector('[data-input="squad-picker-search"]');
@@ -2372,6 +2412,7 @@
       case 'bulk-generate':      sendMagicLinks(); break;
       case 'bulk-result-close':  setState({ bulkResult: null }); break;
       case 'dispos-open':           setState({ disposOpen: true }); break;
+      case 'dispos-search-clear':   setState({ disposQ: '' }); break;
       case 'dispos-unavail-toggle': setState({ disposUnavailOpen: !S.disposUnavailOpen }); break;
       case 'rules-open':         setState({ rulesOpen: true }); break;
       case 'rules-close':        setState({ rulesOpen: false, rulesDetail: {} }); break;

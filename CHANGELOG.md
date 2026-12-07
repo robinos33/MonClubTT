@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Ajouté
+
+- **Gestion des équipes › Dispos** : une barre de recherche filtre la liste des joueurs à chaque frappe, sans tenir compte des accents ni des majuscules (« helene » trouve « Hélène »). Les sections sans résultat disparaissent, et un indispo trouvé s'affiche même si sa section est repliée. Le bandeau du haut (dispos / places) reste le bilan de toute la journée.
+
 ## [2.16.0] — 2026-11-29
 
 ### Ajouté
