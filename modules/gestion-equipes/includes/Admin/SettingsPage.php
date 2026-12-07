@@ -395,8 +395,10 @@ class SettingsPage
     private function renderDatesForm(): void
     {
 
+        $this->enqueueDatesPicker();
+
         echo '<h2>' . esc_html__('Dates des journees', 'mon-club-tt') . '</h2>';
-        echo '<p class="description">' . esc_html__('Saisissez les 7 dates de chaque phase. Pour une journée jouée sur le week-end, ajoutez le 2e jour (dimanche). Ces dates sont affichees dans l\'application et envoyees par SMS.', 'mon-club-tt') . '</p>';
+        echo '<p class="description">' . esc_html__('Choisissez le jour de chaque journée, ou les deux jours d\'un week-end : un clic sur le samedi, un clic sur le dimanche. Ces dates sont affichees dans l\'application et envoyees par SMS.', 'mon-club-tt') . '</p>';
 
         echo '<div style="display:flex;gap:48px;flex-wrap:wrap">';
         foreach ([1, 2] as $num) {
@@ -407,7 +409,9 @@ class SettingsPage
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $num est un entier littéral
             echo '<h3 style="margin-bottom:8px">Phase ' . absint($num) . '</h3>';
             echo '<table role="presentation">';
-            echo '<tr><td></td>'
+            // Sans JavaScript, deux champs date natifs ; admin-dates.js les
+            // remplace par un seul calendrier qui choisit un jour ou une plage.
+            echo '<tr class="monclubtt-ge-natif"><td></td>'
                 . '<td style="padding:0 0 4px;font-size:12px;color:#646970">' . esc_html__('1er jour', 'mon-club-tt') . '</td>'
                 . '<td style="padding:0 0 4px 8px;font-size:12px;color:#646970">' . esc_html__('2e jour (facultatif)', 'mon-club-tt') . '</td></tr>';
             for ($j = 1; $j <= JourneeDates::ROUNDS; $j++) {
@@ -416,19 +420,37 @@ class SettingsPage
                 $id      = 'monclubtt_ge_date_p' . $num . '_j' . $j;
                 $idFin   = $id . '_fin';
                 $min     = $debut !== '' ? gmdate('Y-m-d', (int) strtotime($debut . ' +1 day')) : '';
-                echo '<tr>';
+                echo '<tr class="monclubtt-ge-journee">';
                 echo '<th scope="row" style="width:36px;font-weight:600;padding:4px 8px 4px 0"><label for="' . esc_attr($id) . '">J' . absint($j) . '</label></th>';
-                echo '<td><input type="date" class="monclubtt-ge-date-debut" data-fin="' . esc_attr($idFin) . '" id="' . esc_attr($id) . '" name="' . esc_attr(JourneeDates::optionDebut($num) . '[' . ($j - 1) . ']') . '" value="' . esc_attr($debut) . '"></td>';
-                echo '<td style="padding-left:8px"><input type="date" id="' . esc_attr($idFin) . '" name="' . esc_attr(JourneeDates::optionFin($num) . '[' . ($j - 1) . ']') . '" value="' . esc_attr($fin) . '" min="' . esc_attr($min) . '" aria-label="' . esc_attr(sprintf(/* translators: %d: numéro de journée */ __('J%d, 2e jour', 'mon-club-tt'), $j)) . '"></td>';
+                echo '<td class="monclubtt-ge-natif"><input type="date" class="monclubtt-ge-date-debut" id="' . esc_attr($id) . '" name="' . esc_attr(JourneeDates::optionDebut($num) . '[' . ($j - 1) . ']') . '" value="' . esc_attr($debut) . '"></td>';
+                echo '<td class="monclubtt-ge-natif" style="padding-left:8px"><input type="date" class="monclubtt-ge-date-fin" id="' . esc_attr($idFin) . '" name="' . esc_attr(JourneeDates::optionFin($num) . '[' . ($j - 1) . ']') . '" value="' . esc_attr($fin) . '" min="' . esc_attr($min) . '" aria-label="' . esc_attr(sprintf(/* translators: %d: numéro de journée */ __('J%d, 2e jour', 'mon-club-tt'), $j)) . '"></td>';
                 echo '</tr>';
             }
             echo '</table>';
             echo '</div>';
         }
         echo '</div>';
-        // Le 2e jour suit le 1er : au plus tôt le lendemain, effacé si le 1er passe après.
-        echo '<script>document.querySelectorAll(".monclubtt-ge-date-debut").forEach(function(d){d.addEventListener("change",function(){var f=document.getElementById(d.dataset.fin);if(!f)return;if(!d.value){f.min="";return;}var n=new Date(d.value+"T12:00:00");n.setDate(n.getDate()+1);var m=n.toISOString().slice(0,10);f.min=m;if(f.value&&f.value<m)f.value="";});});</script>';
 
+    }
+
+    /**
+     * Calendrier à plage (flatpickr, MIT, fourni dans assets/vendor) pour les
+     * dates des journées. Mis en file pendant le rendu : WordPress l'imprime
+     * en pied de page.
+     */
+    private function enqueueDatesPicker(): void
+    {
+        $base = MONCLUBTT_GE_URL . 'assets/';
+        wp_enqueue_style('monclubtt-ge-flatpickr', $base . 'vendor/flatpickr/flatpickr.min.css', [], '4.6.13');
+        wp_enqueue_script('monclubtt-ge-flatpickr', $base . 'vendor/flatpickr/flatpickr.min.js', [], '4.6.13', true);
+        wp_enqueue_script('monclubtt-ge-flatpickr-fr', $base . 'vendor/flatpickr/l10n/fr.js', ['monclubtt-ge-flatpickr'], '4.6.13', true);
+        wp_enqueue_script('monclubtt-ge-admin-dates', $base . 'js/admin-dates.js', ['monclubtt-ge-flatpickr-fr'], MONCLUBTT_GE_VERSION, true);
+        wp_localize_script('monclubtt-ge-admin-dates', 'MonClubTTDates', [
+            'placeholder' => __('Choisir le jour ou le week-end', 'mon-club-tt'),
+            'effacer'     => __('Effacer', 'mon-club-tt'),
+            /* translators: %d: numéro de journée */
+            'libelle'     => __('Dates de la J%d', 'mon-club-tt'),
+        ]);
     }
 
     /** Réinitialisation de la saison, hors du formulaire des réglages. */

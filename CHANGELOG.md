@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Modifié
+
+- **Gestion des équipes › Dates des journées** : un seul champ par journée ouvre un calendrier (flatpickr, en français) : un clic pour un jour, deux clics pour un week-end (« sam. 19 – dim. 20 déc. 2026 »), avec un bouton pour effacer. Remplace les deux champs « 1er jour » / « 2e jour », qui restent affichés si le script ne se charge pas. L'enregistrement ne change pas.
+
 ## [2.17.1] — 2026-12-07
 
 ### Corrigé
