@@ -11,6 +11,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 - **Gestion des équipes › Dispos** : une barre de recherche filtre la liste des joueurs à chaque frappe, sans tenir compte des accents ni des majuscules (« helene » trouve « Hélène »). Les sections sans résultat disparaissent, et un indispo trouvé s'affiche même si sa section est repliée. Le bandeau du haut (dispos / places) reste le bilan de toute la journée.
 - **Gestion des équipes › Dispos** : chaque joueur limité par le brûlage porte le plus grand numéro d'équipe où il peut encore jouer à la journée affichée (« 🔥 Éq. 2 max »), au titre de la règle 2 ou d'un forfait de la journée précédente. Le plafond qu'imposeraient les compos pas encore validées des journées précédentes est signalé à part (« 🔮 »).
+- **Gestion des équipes › Dates des journées** : une journée peut se jouer sur deux jours. À côté de chaque date, un 2e jour facultatif (le dimanche d'un week-end de championnat). L'application, la page du lien magique et l'e-mail affichent « sam. 19 – dim. 20 sept. », les SMS et l'image de partage « samedi 19 et dimanche 20 septembre ». La journée reste la prochaine jusqu'au 2e jour inclus. Le 2e jour est exporté, importé, remis à zéro avec la phase et tracé dans l'historique.
+- **Gestion des équipes › Disponibilités** : sur une journée de deux jours, le joueur répond pour chaque jour (deux lignes de boutons sur la page du lien magique, deux cases par journée dans la fiche joueur). Quand les réponses diffèrent, l'application l'indique à côté du joueur (« sam. ✅ · dim. 🚫 ») dans la compo, le choix d'un joueur, la liste des joueurs et l'onglet Dispos. Les compteurs et la ventilation utilisent une dispo d'ensemble : dispo si l'un des jours l'est, sans réponse s'il manque un jour, indispo si les deux le sont. C'est une information : l'application ne vérifie pas le jour où joue chaque équipe.
+
+### Modifié
+
+- **Gestion des équipes** : les dates des journées s'affichent en clair dans l'application et sur la page du lien magique (« sam. 19 sept. ») au lieu du format AAAA-MM-JJ.
 
 ### Corrigé
 

@@ -82,15 +82,44 @@
     var allDates = cfg.journeeDates || [];
     // journeeDates est maintenant [[p1 dates], [p2 dates]]
     var phDates = Array.isArray(allDates[phase]) ? allDates[phase] : allDates;
+    var phFins = (cfg.journeeDatesFin || [])[phase] || [];
     var today = todayISO();
     var foundNext = false;
     return Array.from({ length: 7 }, function (_, i) {
       var date = phDates[i] || '';
-      var done = !!(date && date < today);
+      var fin = finOf(date, phFins[i]);
+      // Une journée sur le week-end n'est terminée qu'après le dimanche.
+      var done = !!(date && (fin || date) < today);
       var current = false;
       if (!done && date && !foundNext) { current = true; foundNext = true; }
-      return { n: i + 1, date: date, done: done, current: current };
+      return { n: i + 1, date: date, fin: fin, done: done, current: current };
     });
+  }
+
+  // 2e jour d'une journée sur deux jours, vide s'il n'y en a pas.
+  function finOf(date, fin) {
+    return date && fin && fin > date ? fin : '';
+  }
+
+  // « sam. 19 sept. », « sam. 19 – dim. 20 sept. », « sam. 31 oct. – dim. 1 nov. ».
+  function dayLabel(date, fin) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+    if (!m) return date || '';
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    var full = { weekday: 'short', day: 'numeric', month: 'short' };
+    var f = fin ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(fin) : null;
+    if (!f) return d.toLocaleDateString('fr-FR', full);
+    var e = new Date(+f[1], +f[2] - 1, +f[3]);
+    var first = d.getMonth() === e.getMonth()
+      ? d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })
+      : d.toLocaleDateString('fr-FR', full);
+    return first + '\u00a0– ' + e.toLocaleDateString('fr-FR', full);
+  }
+
+  // 2e jour de la journée jn de la phase affichée, pour les SMS.
+  function finOfRound(jn, date) {
+    var j = S && S.journees ? S.journees[jn - 1] : null;
+    return j && j.date === date ? j.fin : '';
   }
 
   function findGlobalNext() {
@@ -100,10 +129,12 @@
     var best = null;
     for (var ph = 0; ph < 2; ph++) {
       var dates = allDates[ph] || [];
+      var fins = (cfg.journeeDatesFin || [])[ph] || [];
       for (var i = 0; i < dates.length; i++) {
         var d = dates[i];
-        if (d && d >= today && (!best || d < best.date)) {
-          best = { phase: ph + 1, round: i + 1, date: d };
+        var fin = finOf(d, fins[i]);
+        if (d && (fin || d) >= today && (!best || d < best.date)) {
+          best = { phase: ph + 1, round: i + 1, date: d, fin: fin };
         }
       }
     }
@@ -144,7 +175,7 @@
   // équipe habituelle pour une demande de dispo.
   function smsHref(kind, p, jn, date, teamName) {
     var body = w.TTPSms.body(smsTemplate(kind), {
-      prenom: p.first_name, nom: p.last_name, equipe: teamName, journee: jn, date: w.TTPSms.formatDate(date)
+      prenom: p.first_name, nom: p.last_name, equipe: teamName, journee: jn, date: w.TTPSms.formatDate(date, finOfRound(jn, date))
     });
     return w.TTPSms.href(p.phone, body);
   }
@@ -491,23 +522,50 @@
   }
 
   function getAvail(playerId) {
-    var sid = String(playerId);
-    var av = S.availabilities.find(function (a) {
-      return String(a.player_id) === sid &&
-             Number(a.phase) === (S.phase + 1) &&
-             Number(a.round) === S.journeeN;
-    });
-    return av ? av.status : 'unknown';
+    return getAvailForRound(playerId, S.phase + 1, S.journeeN);
   }
 
+  // Dispo d'ensemble : sur une journée de deux jours, combine les deux réponses.
   function getAvailForRound(playerId, phase, round) {
+    return w.TTPRoster.availability(availRow(playerId, phase, round), !!roundFin(phase, round));
+  }
+
+  function availRow(playerId, phase, round) {
     var sid = String(playerId);
-    var av = S.availabilities.find(function (a) {
+    return S.availabilities.find(function (a) {
       return String(a.player_id) === sid &&
              Number(a.phase) === phase &&
              Number(a.round) === round;
     });
-    return av ? av.status : 'unknown';
+  }
+
+  // 2e jour de la journée (phase 1|2), vide si elle se joue sur un seul jour.
+  function roundFin(phase, round) {
+    var d = ((cfg.journeeDates || [])[phase - 1] || [])[round - 1] || '';
+    return finOf(d, ((cfg.journeeDatesFin || [])[phase - 1] || [])[round - 1]);
+  }
+
+  function weekdayShort(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('fr-FR', { weekday: 'short' }) : '';
+  }
+
+  // « sam. ✅ · dim. 🚫 » quand les deux jours diffèrent, sinon rien : la
+  // dispo d'ensemble suffit.
+  function availDays(playerId, phase, round) {
+    if (phase === undefined) { phase = S.phase + 1; round = S.journeeN; }
+    var fin = roundFin(phase, round);
+    if (!fin) return '';
+    var av = availRow(playerId, phase, round) || {};
+    var s1 = av.status || 'unknown', s2 = av.status_fin || 'unknown';
+    if (s1 === s2) return '';
+    var d = ((cfg.journeeDates || [])[phase - 1] || [])[round - 1];
+    return weekdayShort(d) + ' ' + avEmoji(s1) + ' · ' + weekdayShort(fin) + ' ' + avEmoji(s2);
+  }
+
+  function availDaysHtml(playerId, t) {
+    var txt = availDays(playerId);
+    return txt ? '<span style="font-size:11px;color:' + t.ink2 + ';white-space:nowrap">' + esc(txt) + '</span>' : '';
   }
 
   function getCompoSlots(teamCode) {
@@ -836,7 +894,7 @@
     // Objet unifié : { round, date, phase }
     var next = showGlobal
       ? nextGlobal
-      : { round: nextLocal.n, date: nextLocal.date, phase: S.phase + 1 };
+      : { round: nextLocal.n, date: nextLocal.date, fin: nextLocal.fin, phase: S.phase + 1 };
 
     var h = '<div style="padding:16px;display:flex;flex-direction:column;gap:14px">';
 
@@ -855,7 +913,7 @@
       : 'data-action="journee" data-value="' + next.round + '"';
     h += '<div style="background:linear-gradient(135deg,' + C.pri + ',' + C.priInk + ');color:white;border-radius:14px;padding:14px;position:relative;overflow:hidden">' +
       '<div style="font-size:11px;opacity:0.85;font-weight:500;letter-spacing:0.4px;text-transform:uppercase">Prochaine journée' + esc(nextPhaseLabel) + '</div>' +
-      '<div style="font-size:22px;font-weight:700;margin-top:4px;letter-spacing:-0.3px">J' + next.round + (next.date ? ' · ' + esc(next.date) : '') + '</div>' +
+      '<div style="font-size:22px;font-weight:700;margin-top:4px;letter-spacing:-0.3px">J' + next.round + (next.date ? ' · ' + esc(dayLabel(next.date, next.fin)) : '') + '</div>' +
       '<div style="font-size:12px;opacity:0.9;margin-top:2px">' + composLabel(countCompos(S.phaseCompositions, next.phase, next.round), 'compositions complètes') + '</div>' +
       '<div style="display:flex;gap:6px;margin-top:12px">' +
         '<button ' + nextAction + ' style="background:white;color:' + C.priInk + ';border:none;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">Préparer les compos →</button>' +
@@ -873,7 +931,7 @@
       h += '<button data-action="journee" data-value="' + j.n + '" style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:' + t.surf + ';border:1px solid ' + (cur ? C.pri : t.bord) + ';border-radius:10px;cursor:pointer;text-align:left;width:100%;box-shadow:' + (cur ? '0 0 0 3px ' + C.pri + '22' : 'none') + '">' +
         '<div style="width:36px;height:36px;border-radius:8px;background:' + numBg + ';color:' + numFg + ';display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0">J' + j.n + '</div>' +
         '<div style="flex:1;min-width:0;text-align:left">' +
-          '<div style="font-size:13px;font-weight:600;color:' + t.ink + '">' + (j.date ? esc(j.date) : 'Journée ' + j.n) + '</div>' +
+          '<div style="font-size:13px;font-weight:600;color:' + t.ink + '">' + (j.date ? esc(dayLabel(j.date, j.fin)) : 'Journée ' + j.n) + '</div>' +
           '<div style="font-size:11px;color:' + t.ink2 + ';margin-top:1px">' +
             (j.done ? 'Terminée' : composLabel(countCompos(S.phaseCompositions, S.phase + 1, j.n), 'compos')) +
           '</div>' +
@@ -903,7 +961,7 @@
     var rulesBtn = (cfg.rules || []).length
       ? '<button data-action="rules-open" title="Règles de brûlage et de qualification" aria-label="Règles de brûlage et de qualification" style="width:32px;height:32px;border-radius:8px;border:1px solid ' + t.bord + ';background:' + t.surf + ';color:' + t.ink2 + ';font-size:16px;cursor:pointer;flex-shrink:0">ⓘ</button>'
       : '';
-    var h = topBar('Journée ' + jn, (j.date ? esc(j.date) + ' · ' : '') + tcLabel, dark, true,
+    var h = topBar('Journée ' + jn, (j.date ? esc(dayLabel(j.date, j.fin)) + ' · ' : '') + tcLabel, dark, true,
       '<div style="display:flex;gap:6px;flex-shrink:0">' + rulesBtn + shareBtn + '</div>');
 
     // Journée tabs (scrollable)
@@ -1033,6 +1091,7 @@
                 '<span style="font-size:11px;color:' + t.ink2 + '">' + (p.ranking || 0) + '</span>' +
                 '<span style="font-size:11px;color:' + t.ink2 + '">·</span>' +
                 '<span style="font-size:11px;color:' + avColor(avail, dark) + '">' + avEmoji(avail) + ' ' + avStatus(avail) + '</span>' +
+                availDaysHtml(p.id, t) +
               '</div>' +
               playerBadges(p, dark, burnStatus, isCaptain) +
             '</div>' +
@@ -1065,7 +1124,8 @@
     });
     var g = w.TTPRoster.group({
       phase: S.phase + 1, round: round, players: S.players, availabilities: S.availabilities,
-      compositions: S.compositions, teams: S.teams, forfeits: forfeits
+      compositions: S.compositions, teams: S.teams, forfeits: forfeits,
+      hasFin: !!roundFin(S.phase + 1, round)
     });
     var jDate = (S.journees[round - 1] || {}).date || '';
 
@@ -1167,6 +1227,7 @@
       '<button data-action="player" data-value="' + esc(p.id) + '" style="flex:1;display:flex;align-items:center;gap:8px;background:transparent;border:none;padding:0;cursor:pointer;text-align:left;min-width:0">' +
         '<span style="font-size:13px;font-weight:600;color:' + t.ink + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((p.first_name || '') + ' ' + (p.last_name || '')) + '</span>' +
         '<span style="font-size:11px;color:' + t.ink2 + ';flex-shrink:0">' + (p.ranking || 0) + '</span>' +
+        availDaysHtml(p.id, t) +
       '</button>';
     h += ceilingBadge(p.id, dark);
     if (e.team) {
@@ -1280,6 +1341,7 @@
         h += '<div style="font-size:13px;font-weight:600;color:' + t.ink + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((p.first_name || '') + ' ' + (p.last_name || '')) + '</div>';
         h += '<div style="display:flex;align-items:center;gap:6px;margin-top:2px;flex-wrap:wrap">';
         h += '<span style="font-size:11px;color:' + t.ink2 + '">' + (p.ranking || 0) + '</span>';
+        h += availDaysHtml(p.id, t);
         if (squadIds.indexOf(p.id) !== -1) h += badge('📋 ' + teamName, 'primary', dark, true);
         if (busy) h += badge('Déjà en ' + elsewhere[p.id], 'warn', dark, true);
         h += '</div>' + playerBadges(p, dark, burnStatus) + '</div>';
@@ -1391,6 +1453,7 @@
         '<div style="display:flex;align-items:center;gap:5px">' +
           '<span style="font-size:13px;font-weight:600;color:' + t.ink + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((p.first_name || '') + ' ' + (p.last_name || '')) + '</span>' +
           '<span style="font-size:11px;color:' + t.ink2 + ';font-weight:500;flex-shrink:0">' + (p.ranking || 0) + '</span>' +
+          availDaysHtml(p.id, t) +
         '</div>' +
         playerBadges(p, dark, null, isPhaseCaptain(p.id)) +
       '</div>' +
@@ -1460,7 +1523,7 @@
     if (avail === 'unavailable') {
       h += '<div style="display:flex;align-items:flex-start;gap:10px;background:' + (dark ? '#7f1d1d40' : '#fee2e2') + ';border:1px solid ' + (dark ? '#991b1b' : '#fca5a5') + ';color:' + (dark ? '#fca5a5' : '#991b1b') + ';padding:10px 12px;border-radius:10px;margin-bottom:14px">' +
         '<span style="font-size:16px;line-height:1.2">🚫</span>' +
-        '<div style="flex:1;font-size:12px;line-height:1.45"><strong style="font-weight:700">Indisponible</strong> pour la J' + S.journeeN + ' · ' + esc(jDate) +
+        '<div style="flex:1;font-size:12px;line-height:1.45"><strong style="font-weight:700">Indisponible</strong> pour la J' + S.journeeN + ' · ' + esc(dayLabel(jDate, finOfRound(S.journeeN, jDate))) +
           (p.notes ? '<div style="font-weight:500;opacity:0.85;margin-top:2px">' + esc(p.notes) + '</div>' : '') +
         '</div></div>';
     } else if (avail === 'uncertain') {
@@ -1498,15 +1561,27 @@
 
   function renderAvailGrid(p, phase, dark, t) {
     var CYCLE = ['unknown', 'available', 'unavailable', 'uncertain'];
-    var cells = S.journees.map(function (jx) {
-      var av  = getAvailForRound(p.id, phase, jx.n);
+    function cell(av, round, jour, label, title) {
       var bg  = av === 'available' ? C.okSoft : av === 'unavailable' ? C.errSoft : av === 'uncertain' ? C.warnSoft : t.surf2;
       var fg  = av === 'available' ? '#15803d' : av === 'unavailable' ? '#b91c1c' : av === 'uncertain' ? '#a16207' : t.ink2;
       var brd = av === 'unknown' ? '1px dashed ' + t.bord : '1px solid transparent';
-      return '<button data-action="avail-toggle" data-player-id="' + p.id + '" data-phase="' + phase + '" data-round="' + jx.n + '"' +
-        ' style="padding:7px 2px;border-radius:8px;background:' + bg + ';color:' + fg + ';text-align:center;font-size:11px;font-weight:600;border:' + brd + ';cursor:pointer;width:100%">' +
-        '<div>J' + jx.n + '</div><div style="font-size:13px;margin-top:2px">' + avEmoji(av) + '</div>' +
+      return '<button data-action="avail-toggle" data-player-id="' + p.id + '" data-phase="' + phase + '" data-round="' + round + '" data-jour="' + jour + '"' +
+        (title ? ' title="' + esc(title) + '" aria-label="' + esc(title) + '"' : '') +
+        ' style="padding:7px 2px;border-radius:8px;background:' + bg + ';color:' + fg + ';text-align:center;font-size:11px;font-weight:600;border:' + brd + ';cursor:pointer;width:100%;min-width:0">' +
+        '<div>' + esc(label) + '</div><div style="font-size:13px;margin-top:2px">' + avEmoji(av) + '</div>' +
       '</button>';
+    }
+    // Dates lues dans la config : la fiche peut montrer une autre phase que S.journees.
+    var cells = [1, 2, 3, 4, 5, 6, 7].map(function (n) {
+      var fin = roundFin(phase, n);
+      if (!fin) return cell(getAvailForRound(p.id, phase, n), n, 1, 'J' + n, '');
+      // Journée sur deux jours : une case par jour, empilées dans la colonne.
+      var row = availRow(p.id, phase, n) || {};
+      var d = ((cfg.journeeDates || [])[phase - 1] || [])[n - 1];
+      return '<div style="display:flex;flex-direction:column;gap:2px">' +
+        cell(row.status || 'unknown', n, 1, 'J' + n + ' ' + weekdayShort(d).slice(0, 3), 'J' + n + ', ' + weekdayShort(d)) +
+        cell(row.status_fin || 'unknown', n, 2, weekdayShort(fin).slice(0, 3), 'J' + n + ', ' + weekdayShort(fin)) +
+      '</div>';
     }).join('');
     var hint = '<div style="font-size:10px;color:' + t.ink2 + ';padding:4px 8px 8px;text-align:right">Tap pour changer</div>';
     return sectionWrap('Disponibilités · Phase ' + phase,
@@ -1761,7 +1836,7 @@
     var next = findGlobalNext();
     return w.TTPSms.body(text, {
       prenom: 'Camille', nom: 'MARTIN', equipe: team ? (team.name || team.code) : 'Équipe 1',
-      journee: next ? next.round : 1, date: w.TTPSms.formatDate(next ? next.date : todayISO())
+      journee: next ? next.round : 1, date: w.TTPSms.formatDate(next ? next.date : todayISO(), next ? next.fin : '')
     });
   }
 
@@ -2154,12 +2229,14 @@
     });
   }
 
-  function toggleAvailability(playerId, phase, round) {
+  // jour : 1 pour la journée (ou son 1er jour), 2 pour le 2e jour du week-end.
+  function toggleAvailability(playerId, phase, round, jour) {
     var CYCLE = ['unknown', 'available', 'unavailable', 'uncertain'];
+    var field = jour === 2 ? 'status_fin' : 'status';
     var cur = S.availabilities.find(function (a) {
       return String(a.player_id) === String(playerId) && a.phase === phase && a.round === round;
     });
-    var curStatus = cur ? cur.status : 'unknown';
+    var curStatus = (cur && cur[field]) || 'unknown';
     var nextStatus = CYCLE[(CYCLE.indexOf(curStatus) + 1) % CYCLE.length];
     var season = cfg.season || '';
 
@@ -2168,21 +2245,27 @@
     var updated = S.availabilities.map(function (a) {
       if (String(a.player_id) === String(playerId) && a.phase === phase && a.round === round) {
         found = true;
-        return Object.assign({}, a, { status: nextStatus });
+        var patch = {}; patch[field] = nextStatus;
+        return Object.assign({}, a, patch);
       }
       return a;
     });
-    if (!found) updated.push({ player_id: playerId, season: season, phase: phase, round: round, status: nextStatus, comment: '' });
+    if (!found) {
+      var row = { player_id: playerId, season: season, phase: phase, round: round, status: 'unknown', status_fin: 'unknown', comment: '' };
+      row[field] = nextStatus;
+      updated.push(row);
+    }
     setState({ availabilities: updated });
 
     apiFetch('/availability', {
       method: 'POST',
-      body: JSON.stringify({ player_id: playerId, season: season, phase: phase, round: round, status: nextStatus, comment: '' })
+      body: JSON.stringify({ player_id: playerId, season: season, phase: phase, round: round, status: nextStatus, comment: '', jour: jour })
     }).catch(function () {
       // Rollback on error
       setState({ availabilities: S.availabilities.map(function (a) {
         if (String(a.player_id) === String(playerId) && a.phase === phase && a.round === round) {
-          return Object.assign({}, a, { status: curStatus });
+          var back = {}; back[field] = curStatus;
+          return Object.assign({}, a, back);
         }
         return a;
       })});
@@ -2294,7 +2377,7 @@
       }
       var j = S.journees.find(function (x) { return x.n === round; });
       return {
-        clubName: cfg.clubName, phase: phase, round: round, date: j ? j.date : '', generatedAt: new Date(),
+        clubName: cfg.clubName, phase: phase, round: round, date: j ? j.date : '', fin: j ? j.fin : '', hasFin: !!(j && j.fin), generatedAt: new Date(),
         teams: S.teams, compositions: res[0] || [], players: S.players, availabilities: S.availabilities,
         squads: S.squads, contexts: contexts, forfeits: forfeits, burnLabels: BURN_LABELS
       };
@@ -2433,7 +2516,7 @@
       case 'squad-ventilate':
         squadVentilate(); break;
       case 'avail-toggle':
-        toggleAvailability(parseInt(el.dataset.playerId), parseInt(el.dataset.phase), parseInt(el.dataset.round));
+        toggleAvailability(parseInt(el.dataset.playerId), parseInt(el.dataset.phase), parseInt(el.dataset.round), parseInt(el.dataset.jour) === 2 ? 2 : 1);
         break;
       case 'player-edit-open':
         var ep = getPlayer(S.playerId);

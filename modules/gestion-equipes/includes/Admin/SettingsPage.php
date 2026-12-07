@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MonClubTT\GestionEquipes\Admin;
 
+use MonClubTT\GestionEquipes\Domain\JourneeDates;
 use MonClubTT\GestionEquipes\Domain\QualificationRules;
 use MonClubTT\GestionEquipes\Repository\PlayerRepository;
 
@@ -47,6 +48,8 @@ class SettingsPage
         register_setting('monclubtt_ge_equipes', 'monclubtt_ge_teams',                     ['sanitize_callback' => [$this, 'sanitizeTeams']]);
         register_setting('monclubtt_ge_equipes', 'monclubtt_ge_journee_dates_p1',          ['sanitize_callback' => [$this, 'sanitizeDates']]);
         register_setting('monclubtt_ge_equipes', 'monclubtt_ge_journee_dates_p2',          ['sanitize_callback' => [$this, 'sanitizeDates']]);
+        register_setting('monclubtt_ge_equipes', 'monclubtt_ge_journee_dates_fin_p1',      ['sanitize_callback' => [$this, 'sanitizeDates']]);
+        register_setting('monclubtt_ge_equipes', 'monclubtt_ge_journee_dates_fin_p2',      ['sanitize_callback' => [$this, 'sanitizeDates']]);
     }
 
     public function sanitizeCheckbox(mixed $raw): string
@@ -393,34 +396,38 @@ class SettingsPage
     {
 
         echo '<h2>' . esc_html__('Dates des journees', 'mon-club-tt') . '</h2>';
-        echo '<p class="description">' . esc_html__('Saisissez les 7 dates de chaque phase. Ces dates sont affichees dans l\'application et envoyees par SMS.', 'mon-club-tt') . '</p>';
+        echo '<p class="description">' . esc_html__('Saisissez les 7 dates de chaque phase. Pour une journée jouée sur le week-end, ajoutez le 2e jour (dimanche). Ces dates sont affichees dans l\'application et envoyees par SMS.', 'mon-club-tt') . '</p>';
 
         echo '<div style="display:flex;gap:48px;flex-wrap:wrap">';
-        foreach ([1 => 'monclubtt_ge_journee_dates_p1', 2 => 'monclubtt_ge_journee_dates_p2'] as $num => $key) {
-            $dates = (array) get_option($key, array_fill(0, 7, ''));
-            if (count($dates) < 7) {
-                $dates = array_pad($dates, 7, '');
-            }
+        foreach ([1, 2] as $num) {
+            $debuts = JourneeDates::debuts($num);
+            $fins   = JourneeDates::fins($num);
 
             echo '<div>';
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $num est absint() dans le foreach
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $num est un entier littéral
             echo '<h3 style="margin-bottom:8px">Phase ' . absint($num) . '</h3>';
             echo '<table role="presentation">';
-            for ($j = 1; $j <= 7; $j++) {
-                $val  = esc_attr($dates[$j - 1] ?? '');
-                $id   = esc_attr('monclubtt_ge_date_p' . absint($num) . '_j' . absint($j));
-                $name = esc_attr($key . '[' . ( absint($j) - 1 ) . ']');
-                // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- $id/$name/$val sont esc_attr(), $j est absint()
-                echo '<tr style="margin-bottom:4px">';
-                echo '<th scope="row" style="width:36px;font-weight:600;padding:4px 8px 4px 0"><label for="' . $id . '">J' . absint($j) . '</label></th>';
-                echo '<td><input type="date" id="' . $id . '" name="' . $name . '" value="' . $val . '"></td>';
+            echo '<tr><td></td>'
+                . '<td style="padding:0 0 4px;font-size:12px;color:#646970">' . esc_html__('1er jour', 'mon-club-tt') . '</td>'
+                . '<td style="padding:0 0 4px 8px;font-size:12px;color:#646970">' . esc_html__('2e jour (facultatif)', 'mon-club-tt') . '</td></tr>';
+            for ($j = 1; $j <= JourneeDates::ROUNDS; $j++) {
+                $debut   = $debuts[$j - 1];
+                $fin     = $fins[$j - 1];
+                $id      = 'monclubtt_ge_date_p' . $num . '_j' . $j;
+                $idFin   = $id . '_fin';
+                $min     = $debut !== '' ? gmdate('Y-m-d', (int) strtotime($debut . ' +1 day')) : '';
+                echo '<tr>';
+                echo '<th scope="row" style="width:36px;font-weight:600;padding:4px 8px 4px 0"><label for="' . esc_attr($id) . '">J' . absint($j) . '</label></th>';
+                echo '<td><input type="date" class="monclubtt-ge-date-debut" data-fin="' . esc_attr($idFin) . '" id="' . esc_attr($id) . '" name="' . esc_attr(JourneeDates::optionDebut($num) . '[' . ($j - 1) . ']') . '" value="' . esc_attr($debut) . '"></td>';
+                echo '<td style="padding-left:8px"><input type="date" id="' . esc_attr($idFin) . '" name="' . esc_attr(JourneeDates::optionFin($num) . '[' . ($j - 1) . ']') . '" value="' . esc_attr($fin) . '" min="' . esc_attr($min) . '" aria-label="' . esc_attr(sprintf(/* translators: %d: numéro de journée */ __('J%d, 2e jour', 'mon-club-tt'), $j)) . '"></td>';
                 echo '</tr>';
-                // phpcs:enable
             }
             echo '</table>';
             echo '</div>';
         }
         echo '</div>';
+        // Le 2e jour suit le 1er : au plus tôt le lendemain, effacé si le 1er passe après.
+        echo '<script>document.querySelectorAll(".monclubtt-ge-date-debut").forEach(function(d){d.addEventListener("change",function(){var f=document.getElementById(d.dataset.fin);if(!f)return;if(!d.value){f.min="";return;}var n=new Date(d.value+"T12:00:00");n.setDate(n.getDate()+1);var m=n.toISOString().slice(0,10);f.min=m;if(f.value&&f.value<m)f.value="";});});</script>';
 
     }
 

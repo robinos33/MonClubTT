@@ -17,7 +17,7 @@
   ];
   var ROUNDS_PER_PHASE = 7;
 
-  var state = { player: null, club: '', season: '', dates: [[], []], avail: {}, saving: {}, error: null };
+  var state = { player: null, club: '', season: '', dates: [[], []], fins: [[], []], avail: {}, saving: {}, error: null };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -25,7 +25,23 @@
     });
   }
 
-  function key(phase, round) { return phase + '_' + round; }
+  // jour 2 : le 2e jour d'une journée sur le week-end.
+  function key(phase, round, jour) { return phase + '_' + round + (jour === 2 ? '_2' : ''); }
+
+  // « sam. 19 sept. », « sam. 19 – dim. 20 sept. » pour une journée sur le week-end.
+  function dayLabel(date, fin) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+    if (!m) return date || '';
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    var full = { weekday: 'short', day: 'numeric', month: 'short' };
+    var f = fin && fin > date ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(fin) : null;
+    if (!f) return d.toLocaleDateString('fr-FR', full);
+    var e = new Date(+f[1], +f[2] - 1, +f[3]);
+    var first = d.getMonth() === e.getMonth()
+      ? d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })
+      : d.toLocaleDateString('fr-FR', full);
+    return first + '\u00a0– ' + e.toLocaleDateString('fr-FR', full);
+  }
 
   function apiFetch(path, opts) {
     return fetch(API + path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts || {}))
@@ -41,8 +57,10 @@
       state.club   = data.club_name || '';
       state.season = data.season || '';
       state.dates  = data.journee_dates || [[], []];
+      state.fins   = data.journee_dates_fin || [[], []];
       (data.availabilities || []).forEach(function (a) {
         state.avail[key(a.phase, a.round)] = a.status;
+        state.avail[key(a.phase, a.round, 2)] = a.status_fin || 'unknown';
       });
       render();
     }).catch(function () {
@@ -51,15 +69,15 @@
     });
   }
 
-  function setStatus(phase, round, status) {
-    var k = key(phase, round);
+  function setStatus(phase, round, status, jour) {
+    var k = key(phase, round, jour);
     if (state.saving[k]) return;
     state.saving[k] = true;
     render();
 
     apiFetch('/magic-links/' + TOKEN + '/availability', {
       method: 'POST',
-      body: JSON.stringify({ phase: phase, round: round, status: status, comment: '' })
+      body: JSON.stringify({ phase: phase, round: round, status: status, comment: '', jour: jour })
     }).then(function () {
       state.avail[k] = status;
       state.saving[k] = false;
@@ -71,29 +89,43 @@
     });
   }
 
+  function buttons(phase, round, jour, label) {
+    var k       = key(phase, round, jour);
+    var current = state.avail[k] || 'unknown';
+    var saving  = !!state.saving[k];
+
+    var btns = STATUSES.map(function (s) {
+      var active = current === s[0];
+      return '<button data-phase="' + phase + '" data-round="' + round + '" data-jour="' + jour + '" data-status="' + s[0] + '"' +
+        (saving ? ' disabled' : '') +
+        (label ? ' aria-label="' + esc(label + ' : ' + s[2]) + '"' : '') +
+        ' style="flex:1;padding:10px 4px;border-radius:8px;border:' + (active ? '2px solid ' + s[3] : '1px solid #e2e8f0') +
+        ';background:' + (active ? s[3] + '1a' : '#fff') + ';color:' + (active ? s[3] : '#64748b') +
+        ';font-size:12px;font-weight:600;cursor:' + (saving ? 'default' : 'pointer') + '">' + s[1] + ' ' + s[2] + '</button>';
+    }).join('');
+
+    return (label ? '<div style="font-size:11px;color:#94a3b8;margin-bottom:4px">' + esc(label) + '</div>' : '') +
+      '<div style="display:flex;gap:6px">' + btns + '</div>';
+  }
+
   function renderPhase(phase) {
     var dates = state.dates[phase - 1] || [];
+    var fins  = state.fins[phase - 1] || [];
     var rows  = '';
 
     for (var r = 1; r <= ROUNDS_PER_PHASE; r++) {
-      var k       = key(phase, r);
-      var current = state.avail[k] || 'unknown';
-      var date    = dates[r - 1] || '';
-      var saving  = !!state.saving[k];
+      var date = dates[r - 1] || '';
+      var fin  = date && fins[r - 1] && fins[r - 1] > date ? fins[r - 1] : '';
 
-      var btns = STATUSES.map(function (s) {
-        var active = current === s[0];
-        return '<button data-phase="' + phase + '" data-round="' + r + '" data-status="' + s[0] + '"' +
-          (saving ? ' disabled' : '') +
-          ' style="flex:1;padding:10px 4px;border-radius:8px;border:' + (active ? '2px solid ' + s[3] : '1px solid #e2e8f0') +
-          ';background:' + (active ? s[3] + '1a' : '#fff') + ';color:' + (active ? s[3] : '#64748b') +
-          ';font-size:12px;font-weight:600;cursor:' + (saving ? 'default' : 'pointer') + '">' + s[1] + ' ' + s[2] + '</button>';
-      }).join('');
-
-      rows += '<div style="margin-bottom:10px">' +
-        '<div style="font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600">J' + r + (date ? ' · ' + esc(date) : '') + '</div>' +
-        '<div style="display:flex;gap:6px">' + btns + '</div>' +
-      '</div>';
+      rows += '<div style="margin-bottom:' + (fin ? '14px' : '10px') + '">' +
+        '<div style="font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600">J' + r + (date ? ' · ' + esc(dayLabel(date, fin)) : '') + '</div>';
+      if (fin) {
+        // Journée sur le week-end : une réponse par jour.
+        rows += buttons(phase, r, 1, dayLabel(date, '')) + '<div style="height:6px"></div>' + buttons(phase, r, 2, dayLabel(fin, ''));
+      } else {
+        rows += buttons(phase, r, 1, '');
+      }
+      rows += '</div>';
     }
 
     return '<div style="margin-bottom:22px">' +
@@ -126,7 +158,7 @@
   ROOT.addEventListener('click', function (e) {
     var el = e.target.closest('button[data-status]');
     if (!el) return;
-    setStatus(parseInt(el.dataset.phase, 10), parseInt(el.dataset.round, 10), el.dataset.status);
+    setStatus(parseInt(el.dataset.phase, 10), parseInt(el.dataset.round, 10), el.dataset.status, el.dataset.jour === '2' ? 2 : 1);
   });
 
   load();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MonClubTT\GestionEquipes\Mail;
 
+use MonClubTT\GestionEquipes\Domain\JourneeDates;
 use MonClubTT\GestionEquipes\Front\Assets;
 
 /**
@@ -333,25 +334,25 @@ class MagicLinkMailer
     /** @return list<array{label: string, date: string, phase: int}> */
     private function journeesForPhase(int $phase): array
     {
-        $dates = (array) get_option('monclubtt_ge_journee_dates_p' . $phase, []);
+        $dates = JourneeDates::debuts($phase);
+        $fins  = JourneeDates::fins($phase);
         $today = current_time('Y-m-d');
         $out   = [];
 
         foreach ($dates as $index => $date) {
-            $date = trim((string) $date);
-            // Dates au format ISO : la comparaison de chaînes suffit.
-            if ($date === '' || $date < $today) {
+            // Dates au format ISO : la comparaison de chaînes suffit. Une
+            // journée sur deux jours reste à venir jusqu'au 2e jour.
+            if ($date === '' || JourneeDates::dernierJour($date, $fins[$index]) < $today) {
                 continue;
             }
 
-            $timestamp = strtotime($date . ' 12:00:00');
-            if ($timestamp === false) {
+            if (strtotime($date . ' 12:00:00') === false) {
                 continue;
             }
 
             $out[] = [
                 'label' => 'J' . ((int) $index + 1),
-                'date'  => wp_date('D j M', $timestamp),
+                'date'  => JourneeDates::libelle($date, $fins[$index]),
                 'phase' => $phase,
             ];
 

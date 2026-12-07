@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MonClubTT\GestionEquipes\Front;
 
 use MonClubTT\GestionEquipes\Domain\Division;
+use MonClubTT\GestionEquipes\Domain\JourneeDates;
 use MonClubTT\GestionEquipes\Domain\QualificationRules;
 use MonClubTT\GestionEquipes\Repository\SmsTemplateRepository;
 
@@ -81,7 +82,7 @@ class Assets
         wp_enqueue_style('ttp-app', MONCLUBTT_GE_URL . 'assets/css/app.css', [], MONCLUBTT_GE_VERSION);
         wp_enqueue_script('ttp-roster', MONCLUBTT_GE_URL . 'assets/js/roster.js', [], MONCLUBTT_GE_VERSION, true);
         wp_enqueue_script('ttp-team-check', MONCLUBTT_GE_URL . 'assets/js/team-check.js', [], MONCLUBTT_GE_VERSION, true);
-        wp_enqueue_script('ttp-share-image', MONCLUBTT_GE_URL . 'assets/js/share-image.js', ['ttp-roster', 'ttp-team-check'], MONCLUBTT_GE_VERSION, true);
+        wp_enqueue_script('ttp-share-image', MONCLUBTT_GE_URL . 'assets/js/share-image.js', ['ttp-roster', 'ttp-team-check', 'ttp-sms'], MONCLUBTT_GE_VERSION, true);
         wp_enqueue_script('ttp-sms', MONCLUBTT_GE_URL . 'assets/js/sms.js', [], MONCLUBTT_GE_VERSION, true);
         wp_enqueue_script('ttp-app', MONCLUBTT_GE_URL . 'assets/js/app.js', ['ttp-roster', 'ttp-team-check', 'ttp-share-image', 'ttp-sms'], MONCLUBTT_GE_VERSION, true);
         wp_localize_script('ttp-app', 'TTPConfig', $this->buildConfig());
@@ -115,10 +116,8 @@ class Assets
             'phase'             => $phase - 1, // 0-indexed pour le JS
             'teamsCount'        => count($teams),
             'teams'             => self::teamsForFront((array) $teams),
-            'journeeDates'      => [
-                (array) get_option('monclubtt_ge_journee_dates_p1', array_fill(0, 7, '')),
-                (array) get_option('monclubtt_ge_journee_dates_p2', array_fill(0, 7, '')),
-            ],
+            'journeeDates'      => [JourneeDates::debuts(1), JourneeDates::debuts(2)],
+            'journeeDatesFin'   => [JourneeDates::fins(1), JourneeDates::fins(2)],
             'rules'             => QualificationRules::all(),
             'version'           => MONCLUBTT_GE_VERSION,
             'maxForeignPlayers' => self::MAX_FOREIGN,
@@ -166,6 +165,24 @@ class Assets
     }
 
     /**
+     * Derniers jours des journées saisies d'une phase (le 2e jour du week-end
+     * quand il y en a un) : une journée reste en cours jusqu'au dimanche.
+     *
+     * @return list<string>
+     */
+    private static function joursDePhase(int $phase): array
+    {
+        $fins = JourneeDates::fins($phase);
+        $out  = [];
+        foreach (JourneeDates::debuts($phase) as $i => $debut) {
+            if ($debut !== '') {
+                $out[] = JourneeDates::dernierJour($debut, $fins[$i]);
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Phase active (1 ou 2) détectée depuis les dates saisies en BO.
      *
      * Règle :
@@ -179,7 +196,7 @@ class Assets
 
         // Passe 1 — phase en cours
         for ($p = 1; $p <= 2; $p++) {
-            $dates = array_filter((array) get_option('monclubtt_ge_journee_dates_p' . $p, []));
+            $dates = self::joursDePhase($p);
             if (empty($dates)) {
                 continue;
             }
@@ -194,7 +211,7 @@ class Assets
         $nowTs     = strtotime($today);
 
         for ($p = 1; $p <= 2; $p++) {
-            $dates = array_filter((array) get_option('monclubtt_ge_journee_dates_p' . $p, []));
+            $dates = self::joursDePhase($p);
             foreach ($dates as $d) {
                 $ts = strtotime((string) $d);
                 if ($ts !== false && $ts >= $nowTs && ($bestTs === null || $ts < $bestTs)) {

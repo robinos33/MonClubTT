@@ -79,7 +79,7 @@ class AuditDescriber
                 'player_id' => $this->lookup->slotPlayerId(self::str($p, 'season'), self::int($p, 'phase'), self::int($p, 'round'), self::str($p, 'team_code'), self::int($p, 'slot_number')),
             ],
             'AvailabilityController::setAvailability' => [
-                'status' => $this->lookup->availabilityStatus(self::int($p, 'player_id'), self::str($p, 'season'), self::int($p, 'phase'), self::int($p, 'round')),
+                'status' => $this->lookup->availabilityStatus(self::int($p, 'player_id'), self::str($p, 'season'), self::int($p, 'phase'), self::int($p, 'round'), self::int($p, 'jour') === 2 ? 2 : 1),
             ],
             'MagicLinkController::setAvailability' => $this->magicLinkSnapshot($p),
             'PlayersController::updatePlayer' => ['contact' => $this->lookup->contact(self::int($p, 'id'))],
@@ -141,11 +141,11 @@ class AuditDescriber
                     return null;
                 }
                 return $entry('availability.set', sprintf(
-                    'a passé la dispo de %s de « %s » à « %s » pour la %s',
+                    'a passé la dispo de %s de « %s » à « %s » pour %s',
                     $this->lookup->playerName(self::int($p, 'player_id')),
                     self::status($old),
                     self::status($status),
-                    self::round($round, $phase)
+                    self::roundDay($round, $phase, self::int($p, 'jour'))
                 ), ['team_code' => '']);
 
             case 'MagicLinkController::setAvailability':
@@ -154,9 +154,9 @@ class AuditDescriber
                 }
                 $name = $this->lookup->playerName((int) $before['player_id']);
                 return $entry('availability.answer', sprintf(
-                    'a répondu « %s » pour la %s',
+                    'a répondu « %s » pour %s',
                     self::status(self::str($p, 'status') ?: 'unknown'),
-                    self::round($round, $phase)
+                    self::roundDay($round, $phase, self::int($p, 'jour'))
                 ), ['season' => (string) $before['season'], 'team_code' => '', 'actor' => $name, 'user_id' => 0, 'source' => 'lien joueur']);
 
             case 'MagicLinkController::generate':
@@ -255,12 +255,14 @@ class AuditDescriber
             'season' => '', 'phase' => $phase, 'round' => 0, 'team_code' => '',
         ];
 
-        if (preg_match('/^monclubtt_ge_journee_dates_p([12])$/', $option, $m)) {
+        if (preg_match('/^monclubtt_ge_journee_dates_(fin_)?p([12])$/', $option, $m)) {
+            $fin     = $m[1] !== '';
+            $m[1]    = $m[2];
             $changes = [];
             foreach ((array) $new as $i => $date) {
                 $before = (string) (((array) $old)[$i] ?? '');
                 if ((string) $date !== $before) {
-                    $changes[] = sprintf('J%d %s → %s', $i + 1, self::day($before), self::day((string) $date));
+                    $changes[] = sprintf($fin ? 'J%d 2e jour %s → %s' : 'J%d %s → %s', $i + 1, self::day($before), self::day((string) $date));
                 }
             }
             return $changes ? $entry(sprintf('a modifié les dates de la phase %s : %s', $m[1], implode(', ', $changes)), (int) $m[1]) : null;
@@ -286,6 +288,12 @@ class AuditDescriber
     private static function round(int $round, int $phase): string
     {
         return sprintf('J%d de la phase %d', $round, $phase);
+    }
+
+    /** « la J3 de la phase 1 », « le 2e jour de la J3 de la phase 1 ». */
+    private static function roundDay(int $round, int $phase, int $jour): string
+    {
+        return ($jour === 2 ? 'le 2e jour de la ' : 'la ') . self::round($round, $phase);
     }
 
     private static function status(string $status): string

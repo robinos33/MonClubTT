@@ -7,6 +7,7 @@ namespace MonClubTT\GestionEquipes\Rest;
 use WP_REST_Request;
 use WP_REST_Response;
 use MonClubTT\GestionEquipes\Domain\Availability;
+use MonClubTT\GestionEquipes\Domain\JourneeDates;
 use MonClubTT\GestionEquipes\Front\Assets;
 use MonClubTT\GestionEquipes\Front\MagicLinkTemplate;
 use MonClubTT\GestionEquipes\Mail\MagicLinkMailer;
@@ -109,10 +110,8 @@ class MagicLinkController
             ],
             'season'         => $link->season,
             'club_name'      => \monclubtt_nom_club(),
-            'journee_dates'  => [
-                (array) get_option('monclubtt_ge_journee_dates_p1', array_fill(0, 7, '')),
-                (array) get_option('monclubtt_ge_journee_dates_p2', array_fill(0, 7, '')),
-            ],
+            'journee_dates'  => [JourneeDates::debuts(1), JourneeDates::debuts(2)],
+            'journee_dates_fin' => [JourneeDates::fins(1), JourneeDates::fins(2)],
             'availabilities' => array_map(fn($a) => $a->toArray(), $availabilities),
         ], 200);
     }
@@ -129,6 +128,7 @@ class MagicLinkController
         $round   = (int) $request->get_param('round');
         $status  = sanitize_text_field($request->get_param('status') ?? 'unknown');
         $comment = sanitize_textarea_field($request->get_param('comment') ?? '');
+        $jour    = (int) $request->get_param('jour') === 2 ? 2 : 1;
 
         if (! in_array($status, Availability::VALID_STATUSES, true)) {
             return new WP_REST_Response(['message' => __('Statut invalide.', 'mon-club-tt')], 400);
@@ -136,7 +136,7 @@ class MagicLinkController
 
         // player_id et season proviennent EXCLUSIVEMENT du lien résolu ci-dessus,
         // jamais du corps de la requête : un token ne peut écrire que pour lui-même.
-        (new AvailabilityRepository())->save($link->playerId, $link->season, $phase, $round, $status, $comment);
+        (new AvailabilityRepository())->save($link->playerId, $link->season, $phase, $round, $status, $comment, $jour);
         $links->markUsed($link->id);
 
         return new WP_REST_Response(['success' => true], 200);

@@ -333,6 +333,9 @@ class DataImporter
             $source = $format === self::LEGACY_FORMAT ? self::legacyOption($name) : $name;
             if (array_key_exists($source, $options) && $options[$source] !== null) {
                 update_option($name, $options[$source]);
+            } elseif (str_starts_with($name, 'monclubtt_ge_journee_dates_fin_p')) {
+                // Sauvegarde sans 2e jour : ne pas garder ceux des anciennes dates.
+                delete_option($name);
             }
         }
 
