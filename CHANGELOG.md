@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.20.0] — 2026-12-14
+
+### Ajouté
+
+- **Pong › Décors de Noël** : du 1er au 25 décembre, neige derrière la table, guirlande lumineuse sur les séparations et bonnet de Noël sur la tête des joueurs (photo ou avatar). Date de l'appareil du visiteur ; `?pong-noel=1` (ou `0`) force l'affichage pour tester.
+
 ## [2.19.1] — 2026-12-14
 
 ### Corrigé
