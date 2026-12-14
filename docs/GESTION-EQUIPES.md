@@ -10,6 +10,8 @@ Ancienne extension *TT Team Planner*, intégrée au plugin (`modules/gestion-equ
 
 **Bilan d'une journée.** La vue *Journée* s'ouvre sur l'onglet *📊 Bilan* : toutes les équipes de la journée sur un écran, avec en tête ce qui manque (places à pourvoir, joueurs placés indispo ou brûlés, brûlages projetés, joueurs à confirmer). Une équipe est *prête* quand ses 4 joueurs sont placés sans indispo ni brûlé. Un slot vide ouvre le choix du joueur, l'en-tête d'une équipe ouvre sa composition ; les joueurs dispo non placés et le nombre de joueurs sans réponse suivent. Les verdicts sont ceux de l'image de partage.
 
+**Demande de dispos par mail.** Écran *Joueurs* › *Sélectionner*, puis *✉️ Envoyer…* : choisir la phase (1 ou 2) et relire le message, proposé par défaut et modifiable pour cet envoi. Le mail liste les journées à venir de la phase et porte le logo du club (réglages du plugin, à défaut l'icône du site). Le lien personnel expire à la fin du dernier jour de la dernière journée de la phase ; une phase sans date saisie ou déjà terminée ne peut pas être choisie. La relance automatique (7 jours sans réponse) reprend la phase et l'échéance du premier envoi, avec son propre texte.
+
 **Migration depuis TT Team Planner.**
 
 1. Désactiver TT Team Planner, **sans le supprimer** (sa suppression efface ses tables). Tant qu'il est actif, la gestion des équipes intégrée reste en pause.

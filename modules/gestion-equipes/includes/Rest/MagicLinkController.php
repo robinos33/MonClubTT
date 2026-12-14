@@ -52,12 +52,35 @@ class MagicLinkController
      * Génère en masse des liens magiques pour les joueurs sélectionnés et
      * envoie un mail à chacun (ceux sans adresse mail sont ignorés, pas
      * en erreur — la sélection peut mélanger joueurs avec/sans email).
+     *
+     * L'envoi cible une phase : les liens expirent à la fin du dernier jour
+     * de sa dernière journée (heure du site). Sans phase (client en cache
+     * d'une version antérieure), on prend la phase active.
      */
     public function generate(WP_REST_Request $request): WP_REST_Response
     {
         $playerIds = array_map('intval', (array) $request->get_param('player_ids'));
-        $ttlDays   = max(1, (int) ($request->get_param('ttl_days') ?: 90));
         $season    = sanitize_text_field($request->get_param('season') ?? Assets::computeSeason());
+        $phase     = (int) $request->get_param('phase');
+        $phase     = in_array($phase, [1, 2], true) ? $phase : Assets::detectPhase();
+        $message   = $this->sanitizeMessage((string) ($request->get_param('message') ?? ''));
+
+        $lastDay = JourneeDates::finDePhase($phase);
+        if ($lastDay === '') {
+            return new WP_REST_Response([
+                /* translators: %d: numéro de phase */
+                'message' => sprintf(__('Aucune date de journée n\'est saisie pour la phase %d.', 'mon-club-tt'), $phase),
+            ], 400);
+        }
+        if ($lastDay < current_time('Y-m-d')) {
+            return new WP_REST_Response([
+                /* translators: %d: numéro de phase */
+                'message' => sprintf(__('La phase %d est terminée : les liens auraient déjà expiré.', 'mon-club-tt'), $phase),
+            ], 400);
+        }
+
+        // Fin du dernier jour, heure du site, convertie en UTC pour la base.
+        $expiresAt = get_gmt_from_date($lastDay . ' 23:59:59');
 
         $players = new PlayerRepository();
         $links   = new MagicLinkRepository();
@@ -75,9 +98,9 @@ class MagicLinkController
                 continue;
             }
 
-            $token = $links->create($playerId, $season, $ttlDays);
+            $token = $links->create($playerId, $season, $expiresAt, $phase);
             $url   = MagicLinkTemplate::buildUrl($token);
-            $sent  = $mailer->send($player->email, $player->firstName, $url, $ttlDays);
+            $sent  = $mailer->send($player->email, $player->firstName, $url, $expiresAt, $phase, false, $message);
 
             $results[] = [
                 'player_id' => $playerId,
@@ -86,7 +109,22 @@ class MagicLinkController
             ];
         }
 
-        return new WP_REST_Response(['results' => $results], 200);
+        return new WP_REST_Response([
+            'results'    => $results,
+            'phase'      => $phase,
+            'expires_on' => $lastDay,
+        ], 200);
+    }
+
+    /**
+     * Texte d'introduction saisi par le coach : texte brut (échappé au rendu),
+     * borné en longueur. Vide = texte par défaut du mail.
+     */
+    private function sanitizeMessage(string $message): string
+    {
+        $message = trim(sanitize_textarea_field($message));
+
+        return mb_substr($message, 0, MagicLinkMailer::MESSAGE_MAX_LENGTH);
     }
 
     public function getContext(WP_REST_Request $request): WP_REST_Response

@@ -57,7 +57,7 @@
     loading: true, syncing: false, loadError: null, syncError: null,
     picker: null, pickerQ: '',
     searchQ: '', playerFilter: 'all',
-    bulkMode: false, bulkSelected: {}, bulkSending: false, bulkResult: null,
+    bulkMode: false, bulkSelected: {}, bulkSending: false, bulkResult: null, mailCompose: null,
     playerEdit: false, editPhone: '', editEmail: '', editNotes: '', editSaving: false,
     deleteConfirm: null, wipeConfirm: null,
     squads: [], squadLoading: false, squadPickerTeam: null, squadPickerQ: '',
@@ -759,7 +759,8 @@
       '<div data-action="bulk-result-close" style="position:absolute;inset:0;background:rgba(0,0,0,0.5)"></div>' +
       '<div style="position:relative;background:' + t.surf + ';border-radius:14px;padding:20px;max-width:340px;width:100%;max-height:70vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.3)">' +
         '<div style="font-size:28px;margin-bottom:8px">✉️</div>' +
-        '<div style="font-size:15px;font-weight:700;color:' + t.ink + ';margin-bottom:10px">' + sent.length + ' lien' + (sent.length !== 1 ? 's' : '') + ' envoyé' + (sent.length !== 1 ? 's' : '') + ' (valable 3 mois)</div>' +
+        '<div style="font-size:15px;font-weight:700;color:' + t.ink + ';margin-bottom:10px">' + sent.length + ' lien' + (sent.length !== 1 ? 's' : '') + ' envoyé' + (sent.length !== 1 ? 's' : '') + '</div>' +
+        (S.bulkExpiresOn ? '<div style="font-size:12px;color:' + t.ink2 + ';margin:-6px 0 10px">Phase ' + S.bulkPhase + ' · valable jusqu’au ' + esc(dayLabel(S.bulkExpiresOn, '')) + ' inclus</div>' : '') +
         (noEmail.length ? '<div style="font-size:11px;font-weight:700;color:' + t.ink2 + ';text-transform:uppercase;letter-spacing:0.4px;margin-top:10px">Sans e-mail (' + noEmail.length + ')</div>' + noEmail.map(line).join('') : '') +
         (failed.length ? '<div style="font-size:11px;font-weight:700;color:' + C.err + ';text-transform:uppercase;letter-spacing:0.4px;margin-top:10px">Échec d’envoi (' + failed.length + ')</div>' + failed.map(line).join('') : '') +
         '<button data-action="bulk-result-close" style="margin-top:16px;width:100%;padding:10px;border-radius:8px;border:none;background:' + C.pri + ';color:white;font-size:13px;font-weight:700;cursor:pointer">OK</button>' +
@@ -1570,7 +1571,7 @@
         '<div style="flex:1;font-size:12px;color:' + t.ink2 + '">' + selCount + ' sélectionné' + (selCount > 1 ? 's' : '') + '</div>' +
         (S.bulkSending
           ? '<button disabled style="padding:9px 14px;border-radius:8px;border:none;background:' + t.surf2 + ';color:' + t.ink2 + ';font-size:13px;font-weight:700;cursor:not-allowed;white-space:nowrap">Envoi…</button>'
-          : '<button data-action="bulk-generate"' + (selCount ? '' : ' disabled') + ' style="padding:9px 14px;border-radius:8px;border:none;background:' + (selCount ? C.pri : t.surf2) + ';color:' + (selCount ? 'white' : t.ink2) + ';font-size:13px;font-weight:700;cursor:' + (selCount ? 'pointer' : 'not-allowed') + ';white-space:nowrap">✉️ Envoyer (3 mois)</button>') +
+          : '<button data-action="bulk-generate"' + (selCount ? '' : ' disabled') + ' style="padding:9px 14px;border-radius:8px;border:none;background:' + (selCount ? C.pri : t.surf2) + ';color:' + (selCount ? 'white' : t.ink2) + ';font-size:13px;font-weight:700;cursor:' + (selCount ? 'pointer' : 'not-allowed') + ';white-space:nowrap">✉️ Envoyer…</button>') +
       '</div>';
     }
 
@@ -2238,6 +2239,7 @@
       renderNav() +
       (S.picker ? renderPicker() : '') +
       (S.deleteConfirm ? renderDeleteConfirm() : '') +
+      (S.mailCompose ? renderMailCompose() : '') +
       (S.bulkResult ? renderBulkResult() : '') +
       (S.wipeConfirm ? renderWipeConfirm() : '') +
       (S.share ? renderShare() : '') +
@@ -2303,6 +2305,9 @@
     var am = root.querySelector('[data-input="audit-member"]');
     if (am) am.addEventListener('change', function (e) { S.auditFilter.member = e.target.value; render(); });
     // L'aperçu se met à jour sans re-rendre : la saisie garde le focus.
+    // Saisie sans re-rendu : le textarea garde le focus et le curseur.
+    var mm = root.querySelector('[data-input="mail-message"]');
+    if (mm) mm.addEventListener('input', function (e) { S.mailCompose.message = e.target.value; });
     var st = root.querySelector('[data-input="sms-text"]');
     if (st) st.addEventListener('input', function (e) {
       S.smsEdit.text = e.target.value;
@@ -2445,18 +2450,94 @@
     });
   }
 
+  // ── Envoi du mail de dispos : phase ciblée + texte d'introduction ──
+  // Dernier jour joué d'une phase (AAAA-MM-JJ), '' sans date saisie. Même
+  // règle que JourneeDates::finDePhase côté serveur, qui fait foi.
+  function phaseLastDay(phase) {
+    var dates = (cfg.journeeDates || [])[phase - 1] || [];
+    var fins  = (cfg.journeeDatesFin || [])[phase - 1] || [];
+    var last = '';
+    dates.forEach(function (d, i) {
+      if (!d) return;
+      var day = finOf(d, fins[i]) || d;
+      if (day > last) last = day;
+    });
+    return last;
+  }
+
+  function phaseSendable(phase) {
+    var last = phaseLastDay(phase);
+    return !!last && last >= todayISO();
+  }
+
+  function openMailCompose() {
+    if (!Object.keys(S.bulkSelected).length) return;
+    // Phase affichée par défaut, l'autre si celle-ci est terminée.
+    var phase = S.phase + 1;
+    if (!phaseSendable(phase) && phaseSendable(phase === 1 ? 2 : 1)) phase = phase === 1 ? 2 : 1;
+    setState({ mailCompose: { phase: phase, message: cfg.magicLinkMessage || '', error: null } });
+  }
+
+  function renderMailCompose() {
+    var t = tk(S.dark);
+    var mc = S.mailCompose;
+    var count = Object.keys(S.bulkSelected).length;
+    var btn = 'flex:1;padding:10px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer';
+    var phaseBtn = function (ph) {
+      var last = phaseLastDay(ph);
+      var ok = phaseSendable(ph);
+      var active = mc.phase === ph;
+      var sub = !last ? 'Aucune date saisie' : (ok ? 'Lien valable jusqu’au ' + dayLabel(last, '') : 'Phase terminée');
+      return '<button data-action="mail-compose-phase" data-value="' + ph + '"' + (ok ? '' : ' disabled') +
+        ' style="flex:1;padding:9px 6px;border-radius:8px;text-align:center;cursor:' + (ok ? 'pointer' : 'not-allowed') +
+        ';border:' + (active ? '2px solid ' + C.pri : '1px solid ' + t.bord) + ';background:' + (active ? t.priSoft : 'transparent') +
+        ';opacity:' + (ok ? '1' : '0.5') + '">' +
+        '<div style="font-size:13px;font-weight:700;color:' + (active ? C.pri : t.ink) + '">Phase ' + ph + '</div>' +
+        '<div style="font-size:11px;color:' + t.ink2 + ';margin-top:3px">' + esc(sub) + '</div>' +
+      '</button>';
+    };
+    var isDefault = mc.message === (cfg.magicLinkMessage || '');
+    var canSend = phaseSendable(mc.phase) && !S.bulkSending;
+    return '<div style="position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px">' +
+      '<div data-action="mail-compose-close" style="position:absolute;inset:0;background:rgba(0,0,0,0.5)"></div>' +
+      '<div style="position:relative;background:' + t.surf + ';border-radius:14px;padding:16px;max-width:420px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.3)">' +
+        '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">' +
+          '<div style="flex:1;font-size:15px;font-weight:700;color:' + t.ink + '">✉️ Demande de dispos · ' + count + ' joueur' + (count > 1 ? 's' : '') + '</div>' +
+          '<button data-action="mail-compose-close" style="width:28px;height:28px;border-radius:8px;border:none;background:' + t.surf2 + ';color:' + t.ink2 + ';font-size:14px;cursor:pointer">✕</button>' +
+        '</div>' +
+        '<div style="font-size:10px;color:' + t.ink2 + ';font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Phase</div>' +
+        '<div style="display:flex;gap:8px;margin-bottom:6px">' + phaseBtn(1) + phaseBtn(2) + '</div>' +
+        '<div style="font-size:11px;color:' + t.ink2 + ';line-height:1.5;margin-bottom:14px">Le mail liste les journées à venir de la phase ; le lien expire à la fin de sa dernière journée.</div>' +
+        '<div style="display:flex;align-items:baseline;margin-bottom:6px">' +
+          '<div style="flex:1;font-size:10px;color:' + t.ink2 + ';font-weight:600;text-transform:uppercase;letter-spacing:0.5px">Message</div>' +
+          (isDefault ? '' : '<button data-action="mail-compose-reset" style="padding:0;background:none;border:none;color:' + t.ink2 + ';font-size:11px;text-decoration:underline;cursor:pointer">Texte par défaut</button>') +
+        '</div>' +
+        '<textarea data-input="mail-message" rows="5" maxlength="2000" aria-label="Message du mail" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid ' + t.bord + ';background:' + t.surf2 + ';color:' + t.ink + ';font-size:16px;font-family:inherit;line-height:1.4;resize:vertical">' + esc(mc.message) + '</textarea>' +
+        '<div style="font-size:11px;color:' + t.ink2 + ';line-height:1.5;margin:6px 0 12px">Affiché après « Salut {prénom} 👋 », avant la liste des journées et le bouton. Vide : texte par défaut.</div>' +
+        (mc.error ? '<div style="font-size:12px;color:' + C.err + ';background:' + C.errSoft + ';border-radius:8px;padding:8px 10px;margin-bottom:12px">' + esc(mc.error) + '</div>' : '') +
+        '<div style="display:flex;gap:8px">' +
+          '<button data-action="mail-compose-close" style="' + btn + ';border:1px solid ' + t.bord + ';background:transparent;color:' + t.ink + '">Annuler</button>' +
+          '<button data-action="mail-compose-send"' + (canSend ? '' : ' disabled') + ' style="' + btn + ';border:none;background:' + C.pri + ';color:white;opacity:' + (canSend ? '1' : '0.6') + '">' + (S.bulkSending ? 'Envoi…' : 'Envoyer') + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
   function sendMagicLinks() {
+    var mc = S.mailCompose;
     var ids = Object.keys(S.bulkSelected).map(Number).filter(Boolean);
-    if (!ids.length) return;
-    setState({ bulkSending: true });
+    if (!mc || !ids.length || S.bulkSending) return;
+    setState({ bulkSending: true, mailCompose: Object.assign({}, mc, { error: null }) });
     apiFetch('/magic-links/generate', {
       method: 'POST',
-      body: JSON.stringify({ player_ids: ids, ttl_days: 90, season: cfg.season || '' })
+      body: JSON.stringify({ player_ids: ids, season: cfg.season || '', phase: mc.phase, message: mc.message })
     }).then(function (res) {
-      setState({ bulkSending: false, bulkMode: false, bulkSelected: {}, bulkResult: res.results || [] });
+      setState({
+        bulkSending: false, bulkMode: false, bulkSelected: {}, mailCompose: null,
+        bulkResult: res.results || [], bulkPhase: res.phase || mc.phase, bulkExpiresOn: res.expires_on || ''
+      });
     }).catch(function (err) {
-      setState({ bulkSending: false });
-      alert('Erreur : ' + err.message);
+      setState({ bulkSending: false, mailCompose: S.mailCompose ? Object.assign({}, S.mailCompose, { error: apiErrorMessage(err) }) : null });
     });
   }
 
@@ -2691,7 +2772,11 @@
           setState({ bulkSelected: next });
         }
         break;
-      case 'bulk-generate':      sendMagicLinks(); break;
+      case 'bulk-generate':      openMailCompose(); break;
+      case 'mail-compose-close': if (!S.bulkSending) setState({ mailCompose: null }); break;
+      case 'mail-compose-phase': setState({ mailCompose: Object.assign({}, S.mailCompose, { phase: parseInt(v, 10), error: null }) }); break;
+      case 'mail-compose-reset': setState({ mailCompose: Object.assign({}, S.mailCompose, { message: cfg.magicLinkMessage || '' }) }); break;
+      case 'mail-compose-send':  sendMagicLinks(); break;
       case 'bulk-result-close':  setState({ bulkResult: null }); break;
       case 'dispos-open':           setState({ journeeView: 'dispos' }); loadBurnageContext(currentTeamCode(), S.journeeN); break;
       case 'overview-open':         setState({ journeeView: 'overview' }); loadBurnageContext(currentTeamCode(), S.journeeN); break;
