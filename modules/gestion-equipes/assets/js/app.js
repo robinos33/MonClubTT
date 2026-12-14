@@ -50,7 +50,8 @@
     dark: false, phase: cfg.phase || 0,
     journeeN: 3, playerId: null,
     activeTeamI: 0,
-    disposOpen: false, disposUnavailOpen: false, disposQ: '',
+    // Vue Journée : 'overview' (bilan de toutes les équipes), 'dispos' ou 'team'.
+    journeeView: 'overview', disposUnavailOpen: false, disposQ: '',
     offline: !navigator.onLine,
     players: [], availabilities: [], compositions: [], phaseCompositions: [],
     loading: true, syncing: false, loadError: null, syncError: null,
@@ -344,10 +345,7 @@
       });
     }
     if (!teamCode || !round) return;
-    var key = burnageKey(teamCode, round);
     var ph  = S.phase + 1;
-    var rerender = function () { render(); };
-    var ignore = function () {};
 
     // Forfaits déclarés : chargés une fois par phase, indexés comme le brûlage.
     if (S.forfeits['p' + ph] === undefined) {
@@ -355,10 +353,21 @@
       fetchForfeits(ph).then(rerender).catch(ignore);
     }
 
+    // Le bilan montre toutes les équipes : il lui faut le contexte de chacune.
+    var codes = S.journeeView === 'overview'
+      ? S.teams.map(function (tm) { return tm.code || tm.id || ''; })
+      : [teamCode];
+    codes.forEach(function (code) { loadTeamContext(code, round); });
+  }
+
+  function rerender() { render(); }
+  function ignore() {}
+
+  function loadTeamContext(teamCode, round) {
+    var key = burnageKey(teamCode, round);
     if (S.validations[key] === undefined) {
       fetchValidation(teamCode, round).then(rerender).catch(ignore);
     }
-
     if (!S.burnage[key] && S.players.length) {
       fetchBurnage(teamCode, round).then(rerender).catch(ignore);
     }
@@ -975,9 +984,14 @@
     // Team carousel
     if (teams.length) {
       h += '<div style="display:flex;overflow-x:auto;padding:8px 12px 4px;gap:8px;-webkit-overflow-scrolling:touch">';
-      h += '<button data-action="dispos-open" title="Tout l’effectif de la journée, par disponibilité" style="padding:6px 10px;border-radius:8px;border:1px solid ' + (S.disposOpen ? C.pri : t.bord) + ';background:' + (S.disposOpen ? C.pri : t.surf) + ';color:' + (S.disposOpen ? 'white' : t.ink) + ';cursor:pointer;font-size:11px;font-weight:600;white-space:nowrap;flex-shrink:0">👥 Dispos</button>';
+      var viewChip = function (view, action, title, label) {
+        var on = S.journeeView === view;
+        return '<button data-action="' + action + '" title="' + title + '" style="padding:6px 10px;border-radius:8px;border:1px solid ' + (on ? C.pri : t.bord) + ';background:' + (on ? C.pri : t.surf) + ';color:' + (on ? 'white' : t.ink) + ';cursor:pointer;font-size:11px;font-weight:600;white-space:nowrap;flex-shrink:0">' + label + '</button>';
+      };
+      h += viewChip('overview', 'overview-open', 'Toutes les équipes de la journée : ce qui est complet, ce qui manque', '📊 Bilan');
+      h += viewChip('dispos', 'dispos-open', 'Tout l’effectif de la journée, par disponibilité', '👥 Dispos');
       teams.forEach(function (team, i) {
-        var active = !S.disposOpen && i === S.activeTeamI;
+        var active = S.journeeView === 'team' && i === S.activeTeamI;
         var slots = getCompoSlots(team.code || team.id || '');
         var filled = slots.filter(function (s) { return s.player_id; }).length;
         var lost = !isForfeit(team.code || team.id || '', jn) && teamCompleteness(team, filled, jn) === 'alert';
@@ -987,7 +1001,9 @@
         '</button>';
       });
       h += '</div>';
-      if (S.disposOpen) {
+      if (S.journeeView === 'overview') {
+        h += renderOverview(dark);
+      } else if (S.journeeView === 'dispos') {
         h += renderDispos(dark);
       } else if (teams[S.activeTeamI]) {
         h += renderTeamCompo(teams[S.activeTeamI], dark);
@@ -1110,6 +1126,130 @@
     h += '</div>';
     h += '</div>';
     return h;
+  }
+
+  // ── Onglet Bilan : toutes les équipes de la journée en un écran ──
+  // Même modèle que l'image de partage (TTPShareImage.buildModel), donc les
+  // mêmes verdicts ; ici à partir de ce qui est déjà chargé, et cliquable.
+  function overviewModel(round) {
+    var ph = S.phase + 1;
+    var forfeitMap = S.forfeits['p' + ph];
+    var forfeits = forfeitMap ? {} : null;
+    var contexts = {};
+    S.teams.forEach(function (tm) {
+      var code = tm.code || tm.id || '';
+      var key = burnageKey(code, round);
+      if (forfeits && forfeitMap[key]) forfeits[code] = true;
+      contexts[code] = {
+        validated: S.validations[key] === undefined ? null : S.validations[key],
+        burnage: S.burnage[key] || null
+      };
+    });
+    var j = S.journees.find(function (x) { return x.n === round; }) || {};
+    return w.TTPShareImage.buildModel({
+      phase: ph, round: round, date: j.date || '', fin: j.fin || '', hasFin: !!j.fin, generatedAt: new Date(),
+      teams: S.teams, compositions: S.compositions, players: S.players, availabilities: S.availabilities,
+      squads: S.squads, contexts: contexts, forfeits: forfeits, burnLabels: BURN_LABELS
+    });
+  }
+
+  function renderOverview(dark) {
+    var t = tk(dark);
+    var round = S.journeeN;
+    var m = overviewModel(round);
+    var forfeits = {};
+    m.teams.forEach(function (tm) { if (tm.forfeit) forfeits[tm.code] = true; });
+    var g = w.TTPRoster.group({
+      phase: S.phase + 1, round: round, players: S.players, availabilities: S.availabilities,
+      compositions: S.compositions, teams: S.teams, forfeits: forfeits,
+      hasFin: !!roundFin(S.phase + 1, round)
+    });
+
+    // Les manques, du plus bloquant au moins urgent.
+    var playing = m.teams.filter(function (tm) { return !tm.forfeit; });
+    var empty = 0, blocking = 0, toConfirm = 0, foreseen = 0;
+    var toReplace = {};
+    playing.forEach(function (tm) {
+      tm.slots.forEach(function (sl) {
+        if (sl.empty) { empty++; return; }
+        if (sl.danger) { blocking++; toReplace[tm.code] = (toReplace[tm.code] || 0) + 1; }
+        else if (sl.projected) foreseen++;
+        if (sl.avail === 'uncertain' || sl.avail === 'unknown') toConfirm++;
+      });
+    });
+    // Prête : 4 joueurs placés, aucun indispo ni brûlé.
+    var ready = playing.filter(function (tm) { return tm.filled === 4 && !toReplace[tm.code]; }).length;
+    var unverified = m.teams.some(function (tm) { return tm.unverified && !tm.forfeit; });
+    var tone = blocking || (empty && g.free.length < empty) ? C.err : (empty || toConfirm || foreseen) ? C.warn : C.ok;
+
+    var line = function (icon, text, color) {
+      return '<div style="display:flex;gap:8px;align-items:baseline;font-size:12px;color:' + (color || t.ink) + ';margin-top:4px"><span style="width:16px;text-align:center;flex-shrink:0">' + icon + '</span><span>' + text + '</span></div>';
+    };
+    var plural = function (n, one, many) { return n + ' ' + (n > 1 ? many : one); };
+
+    var h = '<div style="padding:12px">';
+    h += '<div style="background:' + t.surf + ';border:1px solid ' + t.bord + ';border-left:4px solid ' + tone + ';border-radius:10px;padding:12px;margin-bottom:12px">' +
+      '<div style="font-size:15px;font-weight:700;color:' + t.ink + '">' + plural(ready, 'équipe prête', 'équipes prêtes') + ' sur ' + playing.length +
+        (m.teams.length > playing.length ? '<span style="font-weight:500;color:' + t.ink2 + '"> · ' + plural(m.teams.length - playing.length, 'forfait', 'forfaits') + '</span>' : '') + '</div>';
+    if (empty)     h += line('➕', plural(empty, 'place à pourvoir', 'places à pourvoir') + ' · ' + plural(g.free.length, 'joueur dispo non placé', 'joueurs dispo non placés'), g.free.length < empty ? C.err : t.ink);
+    if (blocking)  h += line('⛔', plural(blocking, 'joueur placé indispo ou brûlé', 'joueurs placés indispo ou brûlés'), C.err);
+    if (foreseen)  h += line('🔮', plural(foreseen, 'joueur brûlé si les compos précédentes se jouent', 'joueurs brûlés si les compos précédentes se jouent'), t.ink);
+    if (toConfirm) h += line('❓', plural(toConfirm, 'joueur placé à confirmer', 'joueurs placés à confirmer') + ' (incertain ou sans réponse)', t.ink);
+    if (!empty && !blocking && !foreseen && !toConfirm && playing.length) h += line('✅', 'Rien à signaler', C.ok);
+    if (unverified) h += line('⏳', 'Brûlage en cours de vérification…', t.ink2);
+    h += '</div>';
+
+    m.teams.forEach(function (tm) {
+      var i = S.teams.findIndex(function (x) { return (x.code || x.id || '') === tm.code; });
+      h += '<div style="background:' + t.surf + ';border:1px solid ' + t.bord + ';border-left:4px solid ' + tm.color + ';border-radius:10px;margin-bottom:10px;overflow:hidden">';
+      h += '<button data-action="team-tab" data-value="' + i + '" title="Ouvrir la composition" style="width:100%;display:flex;align-items:center;gap:8px;padding:10px 12px;background:transparent;border:none;cursor:pointer;text-align:left">' +
+        '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700;color:' + t.ink + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(tm.name) + '</div>' +
+        (tm.level ? '<div style="font-size:11px;color:' + t.ink2 + '">' + esc(tm.level) + '</div>' : '') + '</div>' +
+        // « Complète » ne suffit pas : 4 placés dont un indispo n'est pas prête.
+        (toReplace[tm.code] && tm.status.tone === 'ok' && tm.status.label === 'Complète'
+          ? badge(tm.filled + '/4 · ' + toReplace[tm.code] + ' à remplacer', 'danger', dark, true)
+          : badge(tm.status.label, tm.status.tone, dark, true)) +
+        '<span style="color:' + t.ink2 + ';font-size:16px">›</span>' +
+      '</button>';
+      if (!tm.forfeit) {
+        h += '<div style="border-top:1px solid ' + t.bord + '">';
+        tm.slots.forEach(function (sl) { h += overviewSlot(tm, sl, dark); });
+        h += '</div>';
+      }
+      h += '</div>';
+    });
+
+    // Pour boucher les trous : qui est dispo, et qui n'a pas répondu.
+    if (empty) h += disposSection('✅ Dispo, non placés', g.free, dark, {});
+    if (g.unknown.length) {
+      h += '<button data-action="dispos-open" style="width:100%;padding:10px;border-radius:10px;border:1px dashed ' + t.bord + ';background:transparent;color:' + t.ink2 + ';font-size:12px;font-weight:600;cursor:pointer">⚪ ' +
+        plural(g.unknown.length, 'joueur sans réponse', 'joueurs sans réponse') + ' pour cette journée · relancer ›</button>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  function overviewSlot(tm, sl, dark) {
+    var t = tk(dark);
+    var row = 'width:100%;display:flex;align-items:center;gap:8px;padding:7px 12px;border:none;border-bottom:1px solid ' + t.bord + ';cursor:pointer;text-align:left;font-size:12px';
+    var num = '<span style="width:18px;height:18px;border-radius:5px;background:' + t.surf2 + ';color:' + t.ink2 + ';font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">' + sl.num + '</span>';
+    if (sl.empty) {
+      return '<button data-action="slot-open" data-team="' + esc(tm.code) + '" data-slot="' + sl.num + '" style="' + row + ';background:transparent;color:' + C.pri + ';font-weight:600">' +
+        num + '<span style="flex:1">À pourvoir</span><span style="font-size:15px">+</span></button>';
+    }
+    var bg = sl.danger ? C.errSoft : sl.projected ? C.warnSoft : 'transparent';
+    var ink = sl.danger || sl.projected ? C.ink : t.ink;
+    var chips = sl.chips.filter(function (c) { return c.label !== 'E' && c.label !== 'Mut.'; }) // statuts : rien à régler
+      .map(function (c) { return badge(c.label, c.tone, dark && !sl.danger && !sl.projected, true); }).join('');
+    if (sl.projected) chips += badge(PROJECTED_LABELS[sl.projected] || '🔮 Brûlé si compos jouées', 'warn', false, true);
+    return '<button data-action="player" data-value="' + esc(sl.id) + '" style="' + row + ';background:' + bg + '">' +
+      num +
+      '<span style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+        '<span style="font-weight:600;color:' + ink + '">' + esc(sl.name) + '</span>' +
+        '<span style="color:' + (sl.danger || sl.projected ? C.ink2 : t.ink2) + '">' + (sl.points === null ? '' : sl.points) + '</span>' +
+        chips +
+      '</span>' +
+    '</button>';
   }
 
   // ── Onglet Dispos : tout l'effectif de la journée, par disponibilité ──
@@ -2130,7 +2270,7 @@
     } else if (prevInput === 'search' && S.screen === 'joueurs') {
       var si = root.querySelector('[data-input="search"]');
       if (si) { si.focus(); try { si.setSelectionRange(S.searchQ.length, S.searchQ.length); } catch (e) {} }
-    } else if (prevInput === 'dispos-search' && S.disposOpen) {
+    } else if (prevInput === 'dispos-search' && S.journeeView === 'dispos') {
       var ds = root.querySelector('[data-input="dispos-search"]');
       if (ds) { ds.focus(); try { ds.setSelectionRange(S.disposQ.length, S.disposQ.length); } catch (e) {} }
     } else if (prevInput === 'edit-phone') {
@@ -2487,7 +2627,7 @@
         break;
       case 'phase':        var newPhase = parseInt(v); setState({ phase: newPhase, journees: buildJournees(newPhase) }); break;
       case 'team-tab':
-        setState({ activeTeamI: parseInt(v), disposOpen: false });
+        setState({ activeTeamI: parseInt(v), journeeView: 'team' });
         loadBurnageContext(currentTeamCode(), S.journeeN);
         break;
       case 'filter':       setState({ playerFilter: v }); break;
@@ -2553,7 +2693,8 @@
         break;
       case 'bulk-generate':      sendMagicLinks(); break;
       case 'bulk-result-close':  setState({ bulkResult: null }); break;
-      case 'dispos-open':           setState({ disposOpen: true }); loadBurnageContext(currentTeamCode(), S.journeeN); break;
+      case 'dispos-open':           setState({ journeeView: 'dispos' }); loadBurnageContext(currentTeamCode(), S.journeeN); break;
+      case 'overview-open':         setState({ journeeView: 'overview' }); loadBurnageContext(currentTeamCode(), S.journeeN); break;
       case 'dispos-search-clear':   setState({ disposQ: '' }); break;
       case 'dispos-unavail-toggle': setState({ disposUnavailOpen: !S.disposUnavailOpen }); break;
       case 'rules-open':         setState({ rulesOpen: true }); break;
