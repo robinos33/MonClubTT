@@ -3,7 +3,7 @@ Contributors: robinos33
 Tags: table tennis, fftt, club, rankings, results
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.17.2
+Stable tag: 2.18.0
 Requires PHP: 8.4
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -88,6 +88,9 @@ Nothing, by default: reinstalling the plugin finds everything again. To erase al
 Yes. The plugin exposes six filters: `monclubtt_get_evenements`, `monclubtt_get_joueurs`, `monclubtt_get_equipes`, `monclubtt_get_classement_poule`, `monclubtt_get_rencontres_poule`, `monclubtt_get_feuille_rencontre`. See the documentation for usage.
 
 == Changelog ==
+
+= 2.18.0 =
+* Added: team management: the round view opens on a "Bilan" tab showing every team of the round on one screen. At the top, what is missing: open slots (against available unplaced players), placed players who are unavailable or burned, projected burns, placed players to confirm. A team is "ready" when its 4 players are placed with no unavailable or burned player. An empty slot opens the player picker, a team header opens its line-up. Same verdicts as the share image
 
 = 2.17.2 =
 * Changed: team management: round dates are picked in a calendar (flatpickr, in French), one field per round: one click for a single day, two clicks for a weekend ("sam. 19 – dim. 20 déc. 2026"), with a clear link. Replaces the separate first-day / second-day fields, which still show if the script does not load; stored data is unchanged
