@@ -147,6 +147,8 @@ class MagicLinkController
                 'last_name'  => $player->lastName,
             ],
             'season'         => $link->season,
+            // Phase de l'envoi : la page n'affiche qu'elle. 0 = les deux (anciens liens).
+            'phase'          => $link->phase,
             'club_name'      => \monclubtt_nom_club(),
             'journee_dates'  => [JourneeDates::debuts(1), JourneeDates::debuts(2)],
             'journee_dates_fin' => [JourneeDates::fins(1), JourneeDates::fins(2)],
@@ -167,6 +169,11 @@ class MagicLinkController
         $status  = sanitize_text_field($request->get_param('status') ?? 'unknown');
         $comment = sanitize_textarea_field($request->get_param('comment') ?? '');
         $jour    = (int) $request->get_param('jour') === 2 ? 2 : 1;
+
+        // Un lien envoyé pour une phase ne répond que pour elle.
+        if (! $link->allowsPhase($phase)) {
+            return new WP_REST_Response(['message' => __('Ce lien ne concerne pas cette phase.', 'mon-club-tt')], 403);
+        }
 
         if (! in_array($status, Availability::VALID_STATUSES, true)) {
             return new WP_REST_Response(['message' => __('Statut invalide.', 'mon-club-tt')], 400);

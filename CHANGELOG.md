@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Corrigé
+
+- **Gestion des équipes › Lien de dispos** : la page ouverte par le lien n'affiche plus que la phase choisie à l'envoi (elle montrait toujours la phase 1 puis la phase 2), et le serveur refuse une réponse pour une autre phase. Les liens envoyés avant la 2.19.0 affichent toujours les deux phases.
+
 ## [2.19.0] — 2026-12-14
 
 ### Modifié
