@@ -24,6 +24,10 @@ use MonClubTT\GestionEquipes\Repository\PlayerRepository;
  * base), donc une relance ne peut pas renvoyer le lien d'origine : elle en
  * émet un nouveau. L'ancien reste valable, ce qui est sans risque puisqu'il
  * appartient déjà au même joueur.
+ *
+ * Le nouveau lien reprend l'échéance et la phase du lien d'origine : un
+ * envoi ciblant la phase 1 expire à la fin de sa dernière journée, sa
+ * relance aussi.
  */
 class AvailabilityReminder
 {
@@ -31,9 +35,6 @@ class AvailabilityReminder
 
     /** Délai par défaut avant relance, en jours. */
     private const DEFAULT_DELAY_DAYS = 7;
-
-    /** Durée de validité minimale d'un lien de relance, en jours. */
-    private const MIN_TTL_DAYS = 30;
 
     /**
      * Programme le scan quotidien s'il ne l'est pas déjà.
@@ -103,15 +104,14 @@ class AvailabilityReminder
                 continue;
             }
 
-            $ttlDays = $this->reminderTtlDays($row['expires_at']);
-            $token   = $links->create($row['player_id'], $season, $ttlDays, true);
-            $url     = MagicLinkTemplate::buildUrl($token);
+            $token = $links->create($row['player_id'], $season, $row['expires_at'], $row['phase'], true);
+            $url   = MagicLinkTemplate::buildUrl($token);
 
             // Marqué avant l'envoi : un wp_mail() qui lève ne doit pas
             // provoquer une nouvelle tentative chaque jour.
             $links->markReminded($row['id']);
 
-            if ($mailer->send($player->email, $player->firstName, $url, $ttlDays, true)) {
+            if ($mailer->send($player->email, $player->firstName, $url, $row['expires_at'], $row['phase'], true)) {
                 $sent++;
             }
         }
@@ -135,18 +135,5 @@ class AvailabilityReminder
     private function delayDays(): int
     {
         return (int) apply_filters('monclubtt_ge_reminder_delay_days', self::DEFAULT_DELAY_DAYS);
-    }
-
-    /**
-     * Le lien de relance vit au moins aussi longtemps que celui qu'il
-     * remplace, avec un plancher : relancer avec un lien qui expire dans
-     * deux jours n'aurait pas de sens.
-     */
-    private function reminderTtlDays(string $originalExpiresAt): int
-    {
-        $expires = strtotime($originalExpiresAt . ' UTC');
-        $left    = $expires !== false ? (int) ceil(($expires - time()) / DAY_IN_SECONDS) : 0;
-
-        return max($left, self::MIN_TTL_DAYS);
     }
 }

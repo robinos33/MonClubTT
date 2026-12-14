@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Modifié
+
+- **Gestion des équipes › Demande de dispos par mail** : l'envoi groupé ouvre une fenêtre où l'on choisit la phase et où l'on peut modifier le message (texte par défaut proposé). Le lien expire à la fin de la dernière journée de la phase choisie, et non plus au bout de 3 mois. Le mail ne liste que les journées à venir de cette phase. La relance automatique reprend la phase et l'échéance du premier envoi.
+
+### Ajouté
+
+- **Gestion des équipes › Mail de dispos** : logo du club dans l'en-tête.
+
 ## [2.18.0] — 2026-12-14
 
 ### Ajouté

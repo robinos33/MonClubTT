@@ -20,13 +20,16 @@ class MagicLinkRepository
      * Crée un lien magique pour un joueur et retourne le token en clair
      * (seul son hash est stocké en base — un dump de la table ne suffit
      * pas à réutiliser les liens envoyés par mail).
+     *
+     * @param string $expiresAt Fin de validité, en UTC (Y-m-d H:i:s).
+     * @param int    $phase     Phase visée par l'envoi (1 ou 2) ; 0 pour les
+     *                          liens émis avant que l'envoi ne cible une phase.
      */
-    public function create(int $playerId, string $season, int $ttlDays, bool $isReminder = false): string
+    public function create(int $playerId, string $season, string $expiresAt, int $phase, bool $isReminder = false): string
     {
         global $wpdb;
 
-        $token     = bin2hex(random_bytes(32));
-        $expiresAt = gmdate('Y-m-d H:i:s', time() + $ttlDays * DAY_IN_SECONDS);
+        $token = bin2hex(random_bytes(32));
 
         $wpdb->insert($this->table, [ // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             'player_id'   => $playerId,
@@ -34,6 +37,7 @@ class MagicLinkRepository
             'season'      => $season,
             'expires_at'  => $expiresAt,
             'is_reminder' => $isReminder ? 1 : 0,
+            'phase'       => $phase,
         ]);
 
         return $token;
@@ -70,7 +74,7 @@ class MagicLinkRepository
      * Les liens de rappel (is_reminder = 1) sont exclus du scan : c'est ce
      * qui garantit UNE relance par envoi initial, sans effet boule de neige.
      *
-     * @return list<array{id: int, player_id: int, expires_at: string}>
+     * @return list<array{id: int, player_id: int, expires_at: string, phase: int}>
      */
     public function findAwaitingReminder(string $season, int $afterDays): array
     {
@@ -81,7 +85,7 @@ class MagicLinkRepository
 
         $rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $wpdb->prepare(
-                "SELECT id, player_id, expires_at FROM {$this->table}" . // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from $wpdb->prefix in constructor, not user input
+                "SELECT id, player_id, expires_at, phase FROM {$this->table}" . // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from $wpdb->prefix in constructor, not user input
                 " WHERE season = %s AND is_reminder = 0" .
                 " AND used_at IS NULL AND reminded_at IS NULL" .
                 " AND expires_at > %s AND created_at < %s" .
@@ -108,6 +112,7 @@ class MagicLinkRepository
                 'id'         => (int) $row['id'],
                 'player_id'  => $playerId,
                 'expires_at' => (string) $row['expires_at'],
+                'phase'      => (int) $row['phase'],
             ];
         }
 

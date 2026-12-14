@@ -125,6 +125,7 @@ class Activator
             used_at     datetime                     DEFAULT NULL,
             reminded_at datetime                     DEFAULT NULL,
             is_reminder tinyint(1)          NOT NULL DEFAULT 0,
+            phase       tinyint(1)          NOT NULL DEFAULT 0,
             created_at  datetime            NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
             UNIQUE KEY token_hash (token_hash),

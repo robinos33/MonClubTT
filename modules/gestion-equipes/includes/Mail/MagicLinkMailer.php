@@ -37,13 +37,38 @@ class MagicLinkMailer
     private const INK_SOFT  = '#64748b';
     private const BORDER    = '#e2e8f0';
 
-    /** Nombre de journées à venir listées dans le mail. */
-    private const JOURNEES_SHOWN = 5;
+    /** Nombre de journées à venir listées dans le mail : toute une phase. */
+    private const JOURNEES_SHOWN = 7;
 
-    public function send(string $email, string $firstName, string $url, int $ttlDays, bool $isReminder = false): bool
+    /** Longueur maximale du texte d'introduction saisi par le coach. */
+    public const MESSAGE_MAX_LENGTH = 2000;
+
+    /** Texte d'introduction du premier envoi, proposé (et modifiable) dans l'appli. */
+    public static function defaultMessage(): string
     {
-        $club = $this->clubName();
-        $text = $this->renderText($firstName, $club, $url, $ttlDays, $isReminder);
+        return __('Merci d\'indiquer tes disponibilités pour les prochaines journées de championnat. Trois clics, et c\'est réglé.', 'mon-club-tt');
+    }
+
+    /**
+     * @param string $expiresAt Fin de validité du lien, en UTC (Y-m-d H:i:s).
+     * @param int    $phase     Phase dont on liste les journées ; 0 = phase active.
+     * @param string $message   Texte d'introduction (texte brut) ; vide = texte par défaut.
+     *                          Ignoré pour une relance, qui a son propre texte.
+     */
+    public function send(
+        string $email,
+        string $firstName,
+        string $url,
+        string $expiresAt,
+        int $phase = 0,
+        bool $isReminder = false,
+        string $message = ''
+    ): bool {
+        $club     = $this->clubName();
+        $until    = $this->validUntil($expiresAt);
+        $journees = $this->journees($phase);
+        $intro    = $this->intro($isReminder, $message);
+        $text     = $this->renderText($firstName, $club, $url, $until, $intro, $journees);
 
         $headers = [
             'Content-Type: text/html; charset=UTF-8',
@@ -66,12 +91,32 @@ class MagicLinkMailer
         $sent = wp_mail(
             $email,
             $this->subject($club, $isReminder),
-            $this->renderHtml($firstName, $club, $url, $ttlDays, $isReminder),
+            $this->renderHtml($firstName, $club, $url, $until, $intro, $journees, $isReminder),
             $headers
         );
         remove_action('phpmailer_init', $addAltBody);
 
         return $sent;
+    }
+
+    /** Texte d'introduction : celui du coach, sinon le texte par défaut. */
+    private function intro(bool $isReminder, string $message): string
+    {
+        if ($isReminder) {
+            return __('On n\'a pas encore reçu tes disponibilités pour les prochaines journées. Trois clics, et c\'est réglé.', 'mon-club-tt');
+        }
+
+        $message = trim($message);
+
+        return $message !== '' ? $message : self::defaultMessage();
+    }
+
+    /** « dimanche 15 février », dans le fuseau du site. */
+    private function validUntil(string $expiresAt): string
+    {
+        $ts = strtotime($expiresAt . ' UTC');
+
+        return $ts !== false ? (string) wp_date('l j F', $ts) : '';
     }
 
     // =========================================================================
@@ -139,8 +184,16 @@ class MagicLinkMailer
      * rappelle visuellement l'écran que le joueur va trouver derrière le
      * lien.
      */
-    private function renderHtml(string $firstName, string $club, string $url, int $ttlDays, bool $isReminder): string
-    {
+    /** @param list<array{label: string, date: string, phase: int}> $journees */
+    private function renderHtml(
+        string $firstName,
+        string $club,
+        string $url,
+        string $until,
+        string $intro,
+        array $journees,
+        bool $isReminder
+    ): string {
         $safeClub = esc_html($club);
         $safeUrl  = esc_url($url);
 
@@ -152,38 +205,26 @@ class MagicLinkMailer
         if ($isReminder) {
             $eyebrow   = esc_html__('Rappel', 'mon-club-tt');
             $preheader = esc_html__('On attend encore tes disponibilités.', 'mon-club-tt');
-            $intro     = esc_html__(
-                'On n\'a pas encore reçu tes disponibilités pour les prochaines journées. Trois clics, et c\'est réglé.',
-                'mon-club-tt'
-            );
         } else {
             $eyebrow   = esc_html__('Disponibilités', 'mon-club-tt');
             $preheader = esc_html__('Indique tes disponibilités pour les prochaines journées.', 'mon-club-tt');
-            $intro     = esc_html__(
-                'Merci d\'indiquer tes disponibilités pour les prochaines journées de championnat. Trois clics, et c\'est réglé.',
-                'mon-club-tt'
-            );
         }
 
-        $validity = sprintf(
-            esc_html(
-                /* translators: %d: nombre de jours de validité du lien */
-                _n(
-                    'Ce lien t\'est personnel et reste actif %d jour.',
-                    'Ce lien t\'est personnel et reste actif %d jours.',
-                    $ttlDays,
-                    'mon-club-tt'
-                )
-            ),
-            $ttlDays
-        );
+        // Texte brut (éventuellement saisi par le coach) : échappé, sauts de ligne conservés.
+        $safeIntro = nl2br(esc_html($intro), false);
+
+        $validity = $until !== ''
+            /* translators: %s: date de fin de validité, ex. « dimanche 15 février » */
+            ? sprintf(esc_html__('Ce lien t\'est personnel et reste actif jusqu\'au %s inclus.', 'mon-club-tt'), esc_html($until))
+            : esc_html__('Ce lien t\'est personnel.', 'mon-club-tt');
 
         $cta       = esc_html__('Indiquer mes disponibilités', 'mon-club-tt');
         $noForward = esc_html__('Ne le transfère pas : il donne accès à ta fiche.', 'mon-club-tt');
         $fallback  = esc_html__('Le bouton ne fonctionne pas ? Copie ce lien dans ton navigateur :', 'mon-club-tt');
 
         $chips    = $this->renderChips($font);
-        $journees = $this->renderJournees($font);
+        $journeesHtml = $this->renderJournees($font, $journees);
+        $logo         = $this->renderLogo($club);
 
         $primary  = self::PRIMARY;
         $primaryD = self::PRIMARY_D;
@@ -209,16 +250,20 @@ class MagicLinkMailer
 
 <table role=\"presentation\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid {$border};\">
 
-  <tr><td style=\"background:{$primary};padding:26px 32px;\">
-    <div style=\"font:700 11px/1 {$font};letter-spacing:1.4px;text-transform:uppercase;color:#bfdbfe;\">{$eyebrow}</div>
-    <div style=\"font:800 21px/1.25 {$font};color:#ffffff;padding-top:7px;\">{$safeClub}</div>
+  <tr><td style=\"background:{$primary};padding:22px 32px;\">
+    <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>
+    {$logo}<td valign=\"middle\">
+      <div style=\"font:700 11px/1 {$font};letter-spacing:1.4px;text-transform:uppercase;color:#bfdbfe;\">{$eyebrow}</div>
+      <div style=\"font:800 21px/1.25 {$font};color:#ffffff;padding-top:7px;\">{$safeClub}</div>
+    </td>
+    </tr></table>
   </td></tr>
 
   <tr><td style=\"padding:34px 32px 8px 32px;\">
     <div style=\"font:800 24px/1.25 {$font};color:{$ink};\">{$hello}</div>
-    <div style=\"font:400 15px/1.6 {$font};color:{$inkSoft};padding-top:12px;\">{$intro}</div>
+    <div style=\"font:400 15px/1.6 {$font};color:{$inkSoft};padding-top:12px;\">{$safeIntro}</div>
   </td></tr>
-{$journees}
+{$journeesHtml}
   <tr><td style=\"padding:24px 32px 4px 32px;\">{$chips}</td></tr>
 
   <tr><td align=\"center\" style=\"padding:28px 32px 10px 32px;\">
@@ -252,6 +297,26 @@ class MagicLinkMailer
 </html>";
     }
 
+    /**
+     * Logo du club (réglages du plugin, à défaut l'icône du site), posé sur
+     * une pastille blanche : un PNG transparent sombre resterait lisible sur
+     * l'en-tête bleu. Image distante : certains clients (Outlook) ne
+     * l'affichent qu'après « Afficher les images ». Cellule vide sans logo.
+     */
+    private function renderLogo(string $club): string
+    {
+        $url = function_exists('monclubtt_get_logo_url') ? \monclubtt_get_logo_url(128) : '';
+        if ($url === '') {
+            return '';
+        }
+
+        return '<td valign="middle" style="padding-right:14px;">'
+            . '<div style="background:#ffffff;border-radius:12px;padding:5px;width:48px;height:48px;">'
+            . '<img src="' . esc_url($url) . '" width="48" height="48" alt="' . esc_attr($club) . '"'
+            . ' style="display:block;width:48px;height:48px;border:0;outline:none;text-decoration:none;">'
+            . '</div></td>';
+    }
+
     /** Aperçu des trois statuts proposés derrière le lien. */
     private function renderChips(string $font): string
     {
@@ -282,16 +347,16 @@ class MagicLinkMailer
      * aucune date n'est saisie en réglages : le bloc disparaît alors
      * proprement du gabarit.
      */
-    private function renderJournees(string $font): string
+    /** @param list<array{label: string, date: string, phase: int}> $journees */
+    private function renderJournees(string $font, array $journees): string
     {
-        $journees = $this->upcomingJournees();
         if ($journees === []) {
             return '';
         }
 
         $phase = $journees[0]['phase'];
         /* translators: %d: numéro de phase */
-        $title = sprintf(esc_html__('Prochaines journées — phase %d', 'mon-club-tt'), $phase);
+        $title = sprintf(esc_html__('Journées à venir — phase %d', 'mon-club-tt'), $phase);
 
         $rows = '';
         foreach ($journees as $i => $journee) {
@@ -317,13 +382,18 @@ class MagicLinkMailer
     }
 
     /**
-     * Journées encore à venir, prises dans la phase active ; si celle-ci est
-     * terminée on bascule sur l'autre phase.
+     * Journées encore à venir de la phase visée par l'envoi. Sans phase
+     * (lien émis avant cette option), phase active ; si celle-ci est
+     * terminée on bascule sur l'autre.
      *
      * @return list<array{label: string, date: string, phase: int}>
      */
-    private function upcomingJournees(): array
+    private function journees(int $phase): array
     {
+        if (in_array($phase, [1, 2], true)) {
+            return $this->journeesForPhase($phase);
+        }
+
         $phase = Assets::detectPhase();
 
         $journees = $this->journeesForPhase($phase);
@@ -368,32 +438,38 @@ class MagicLinkMailer
     // Version texte
     // =========================================================================
 
-    /** Version texte (AltBody) — aussi ce que voient les clients sans HTML. */
-    private function renderText(string $firstName, string $club, string $url, int $ttlDays, bool $isReminder): string
+    /**
+     * Version texte (AltBody) — aussi ce que voient les clients sans HTML.
+     *
+     * @param list<array{label: string, date: string, phase: int}> $journees
+     */
+    private function renderText(string $firstName, string $club, string $url, string $until, string $intro, array $journees): string
     {
-        $intro = $isReminder
-            ? __("On n'a pas encore reçu tes disponibilités pour les prochaines journées.", 'mon-club-tt')
-            : __("Merci d'indiquer tes disponibilités pour les prochaines journées.", 'mon-club-tt');
+        $list = '';
+        foreach ($journees as $journee) {
+            $list .= sprintf("  %s — %s\n", $journee['label'], $journee['date']);
+        }
+        if ($list !== '') {
+            /* translators: %d: numéro de phase */
+            $list = "\n" . sprintf(__('Journées à venir — phase %d :', 'mon-club-tt'), $journees[0]['phase']) . "\n" . $list;
+        }
 
-        $journees = '';
-        foreach ($this->upcomingJournees() as $journee) {
-            $journees .= sprintf("  %s — %s\n", $journee['label'], $journee['date']);
-        }
-        if ($journees !== '') {
-            $journees = "\n" . __('Prochaines journées :', 'mon-club-tt') . "\n" . $journees;
-        }
+        $validity = $until !== ''
+            /* translators: %s: date de fin de validité */
+            ? sprintf(__("Ce lien n'est valable que pour toi, jusqu'au %s inclus. Ne le transfère pas.", 'mon-club-tt'), $until)
+            : __("Ce lien n'est valable que pour toi. Ne le transfère pas.", 'mon-club-tt');
 
         return sprintf(
-            /* translators: 1: prénom, 2: phrase d'introduction, 3: liste des journées, 4: lien personnel, 5: durée en jours, 6: nom du club */
+            /* translators: 1: prénom, 2: phrase d'introduction, 3: liste des journées, 4: lien personnel, 5: validité du lien, 6: nom du club */
             __(
-                "Salut %1\$s,\n\n%2\$s\n%3\$s\nTon lien personnel :\n%4\$s\n\nCe lien n'est valable que pour toi et reste actif pendant %5\$d jours. Ne le transfère pas.\n\n— %6\$s",
+                "Salut %1\$s,\n\n%2\$s\n%3\$s\nTon lien personnel :\n%4\$s\n\n%5\$s\n\n— %6\$s",
                 'mon-club-tt'
             ),
             $firstName,
             $intro,
-            $journees,
+            $list,
             $url,
-            $ttlDays,
+            $validity,
             $club
         );
     }

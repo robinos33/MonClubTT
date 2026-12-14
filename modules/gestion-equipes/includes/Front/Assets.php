@@ -6,6 +6,7 @@ namespace MonClubTT\GestionEquipes\Front;
 
 use MonClubTT\GestionEquipes\Domain\Division;
 use MonClubTT\GestionEquipes\Domain\JourneeDates;
+use MonClubTT\GestionEquipes\Mail\MagicLinkMailer;
 use MonClubTT\GestionEquipes\Domain\QualificationRules;
 use MonClubTT\GestionEquipes\Repository\SmsTemplateRepository;
 
@@ -124,6 +125,8 @@ class Assets
             // Modèle personnel du membre, à défaut celui du club.
             'smsTemplates'      => $sms['templates'],
             'smsCustom'         => $sms['custom'],
+            // Texte d'introduction du mail de dispos, modifiable avant chaque envoi.
+            'magicLinkMessage'  => MagicLinkMailer::defaultMessage(),
             'canViewAuditLog'   => current_user_can('manage_options'),
             'pwaEnabled'        => self::pwaEnabled(),
             'swUrl'             => self::pwaEnabled() ? self::serviceWorkerUrl() : null,

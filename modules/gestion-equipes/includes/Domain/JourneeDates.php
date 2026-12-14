@@ -42,6 +42,28 @@ final class JourneeDates
         return $fin !== '' && $fin > $debut ? $fin : $debut;
     }
 
+    /**
+     * Dernier jour joué de la phase (AAAA-MM-JJ) : le plus tardif des
+     * derniers jours de ses journées saisies, '' si aucune date n'est saisie.
+     */
+    public static function finDePhase(int $phase): string
+    {
+        $fins = self::fins($phase);
+        $last = '';
+
+        foreach (self::debuts($phase) as $index => $debut) {
+            if ($debut === '') {
+                continue;
+            }
+            $jour = self::dernierJour($debut, $fins[$index]);
+            if ($jour > $last) {
+                $last = $jour;
+            }
+        }
+
+        return $last;
+    }
+
     /** La journée (1 à 7) de la phase se joue sur deux jours. */
     public static function aDeuxJours(int $phase, int $round): bool
     {
