@@ -1614,6 +1614,113 @@
                 }
             });
         }
+        /* ---- Décors de Noël (du 1er au 25 décembre) ----
+         * Date de l'appareil du visiteur, pas du serveur : un cache de page
+         * ne fige pas les décors. ?pong-noel=1 (ou 0) force l'affichage pour
+         * tester hors saison. Neige derrière la table (jamais confondue avec
+         * la balle), guirlande sur les séparations, bonnet sur les têtes.
+         * Mouvement réduit : ni neige ni clignotement. */
+        var noel = (function () {
+            var force = /[?&]pong-noel=([01])\b/.exec(window.location.search);
+            if (force) return force[1] === '1';
+            var d = new Date();
+            return d.getMonth() === 11 && d.getDate() <= 25;
+        }());
+        var flocons = [];
+        if (noel && !mouvementReduit) {
+            for (var f = 0; f < 46; f++) {
+                flocons.push({
+                    x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 1.6,
+                    v: 14 + Math.random() * 26, phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+        function animerNeige(dt) {
+            flocons.forEach(function (q) {
+                q.phase += dt * 1.3;
+                q.y += q.v * dt;
+                q.x += Math.sin(q.phase) * 10 * dt;
+                if (q.y > H + 4) { q.y = -4; q.x = Math.random() * W; }
+            });
+        }
+        function dessinerNeige() {
+            // Liseré bleuté : flocons visibles aussi sur un fond clair.
+            ctx.strokeStyle = 'rgba(110,140,180,0.45)';
+            ctx.lineWidth = 0.6;
+            ctx.fillStyle = '#fff';
+            flocons.forEach(function (q) {
+                ctx.beginPath();
+                ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            });
+        }
+        /* Guirlande : un fil qui pend d'un joint à l'autre en haut des
+         * séparations, ampoules qui s'allument à tour de rôle. */
+        var AMPOULES = ['#e53935', '#43a047', '#fdd835', '#1e88e5'];
+        function dessinerGuirlande() {
+            var r = rangeeSepa(), y = r.y + 1, creux = r.h * 0.12, parPanneau = 6;
+            var tour = mouvementReduit ? -1 : Math.floor(performance.now() / 550);
+            ctx.save();
+            ctx.strokeStyle = '#1b3a1f';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            for (var i = 0; i < SEPA.panneaux; i++) {
+                ctx.moveTo(i * r.l, y);
+                ctx.quadraticCurveTo(i * r.l + r.l / 2, y + 2 * creux, (i + 1) * r.l, y);
+            }
+            ctx.stroke();
+            var n = 0;
+            for (var p = 0; p < SEPA.panneaux; p++) {
+                for (var j = 0; j < parPanneau; j++, n++) {
+                    var t = (j + 0.5) / parPanneau;
+                    var bx = p * r.l + t * r.l, by = y + 4 * creux * t * (1 - t) + 2;
+                    var allumee = tour < 0 || (n + tour) % 3 !== 0;
+                    var couleur = AMPOULES[n % AMPOULES.length];
+                    if (allumee) {
+                        var halo = ctx.createRadialGradient(bx, by, 0, bx, by, 7);
+                        halo.addColorStop(0, alpha(couleur, 0.55));
+                        halo.addColorStop(1, alpha(couleur, 0));
+                        ctx.fillStyle = halo;
+                        ctx.beginPath();
+                        ctx.arc(bx, by, 7, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.fillStyle = allumee ? couleur : teinte(couleur, -0.55);
+                    ctx.beginPath();
+                    ctx.ellipse(bx, by, 1.6, 2.3, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
+        /* Bonnet posé sur une tête (repère centré sur la tête, l × h),
+         * pointe retombant sur le côté, revers et pompon blancs. */
+        function dessinerBonnet(l, h) {
+            var w = l * 0.78, base = -h * 0.34, bande = h * 0.13;
+            var pointe = { x: w * 0.58, y: base - h * 0.34 };
+            ctx.save();
+            ctx.shadowColor = 'rgba(15,20,26,0.3)';
+            ctx.shadowBlur = 3 * echelle * dpr;
+            ctx.shadowOffsetY = 1.5 * echelle * dpr;
+            ctx.fillStyle = '#d62828';
+            ctx.beginPath();
+            ctx.moveTo(-w * 0.46, base);
+            ctx.quadraticCurveTo(-w * 0.2, base - h * 0.5, pointe.x, pointe.y);
+            ctx.quadraticCurveTo(w * 0.2, base - h * 0.26, w * 0.46, base);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(-w / 2, base - bande / 2, w, bande, bande / 2);
+            else ctx.rect(-w / 2, base - bande / 2, w, bande);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(pointe.x, pointe.y, h * 0.075, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
         /* Facteur de temps : ralenti quand la balle de match a passé la
          * raquette qui devait la renvoyer (le point se joue). */
         function vitesseTemps() {
@@ -2404,6 +2511,13 @@
                 ctx.shadowBlur = 4 * echelle * dpr;
                 ctx.shadowOffsetY = 2 * echelle * dpr;
                 ctx.drawImage(s.tete, -tw / 2, -th / 2, tw, th);
+                if (noel) dessinerBonnet(tw, th);
+                ctx.restore();
+            } else if (noel && !s.photo) {
+                // Tête dessinée dans le corps : centre vers y = 45 du dessin.
+                ctx.save();
+                ctx.translate(p.x, top + 45 * k);
+                dessinerBonnet(58 * k, 56 * k);
                 ctx.restore();
             }
             if (fig.gele > 0) dessinerGlacon(p.x, top + 4 * k, 128 * k, pied - top, Math.min(1, fig.gele / 0.12));
@@ -2582,7 +2696,9 @@
             }
             var filet = TABLE.y + TABLE.h / 2;
             dessinerFond();
+            if (noel) dessinerNeige();
             dessinerSeparations();
+            if (noel) dessinerGuirlande();
             dessinerFigure(sprites.adversaire, figA, FIG_A);
             dessinerTable();
             if (balle.y < filet) dessinerBalle();
@@ -2601,6 +2717,7 @@
                 arcade.gel -= dt;
                 arcade.cutin.t += dt;
             } else if (!document.hidden && !enPause) step(dt * vitesseTemps());
+            if (!document.hidden && !enPause) animerNeige(dt);
             rendu();
             raf = phase === 'arret' || !root.isConnected ? 0 : requestAnimationFrame(boucle);
         }
