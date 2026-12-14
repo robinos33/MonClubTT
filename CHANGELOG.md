@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Ajouté
+
+- **Gestion des équipes › Bilan d'une journée** : la vue Journée s'ouvre sur un onglet *📊 Bilan* qui montre toutes les équipes de la journée sur un écran. En tête, ce qui manque : places à pourvoir (face aux joueurs dispo non placés), joueurs placés indispo ou brûlés, brûlages projetés, joueurs à confirmer. Une équipe est *prête* quand ses 4 joueurs sont placés sans indispo ni brûlé. Un slot vide ouvre le choix du joueur, l'en-tête d'une équipe ouvre sa composition. Mêmes verdicts que l'image de partage.
+
 ## [2.17.2] — 2026-12-07
 
 ### Modifié

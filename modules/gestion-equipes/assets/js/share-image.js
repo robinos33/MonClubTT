@@ -49,6 +49,11 @@
     return {
       num: num,
       empty: false,
+      id: p.id,
+      avail: avail,
+      // Brûlage projeté (si les compos précédentes se jouent) : l'image ne
+      // l'affiche pas, la vue Bilan de l'app le signale.
+      projected: !burned && burn && burn.projected ? burn.projected.reason || 'rule2' : null,
       name: fullName(p) || 'Joueur #' + p.id,
       points: p.ranking || 0,
       // Même règle que la ligne rouge de la vue Journée.
@@ -141,6 +146,7 @@
       var lost = !forfeit && w.TTPTeamCheck.completeness(team, filled, input.date, today) === 'alert';
 
       return {
+        code: code,
         name: team.name || code || 'Équipe',
         level: team.level || '',
         color: team.color || '#2563eb',

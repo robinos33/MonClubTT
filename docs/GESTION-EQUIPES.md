@@ -8,6 +8,8 @@ Ancienne extension *TT Team Planner*, intégrée au plugin (`modules/gestion-equ
 
 **Joueurs.** Repris des données FFTT et mis à jour à chaque synchronisation de *Données FFTT*, manuelle ou automatique (dimanche soir et lundi matin). Les informations saisies dans l'application (téléphone, e-mail, équipe habituelle, notes) sont conservées. Le capitaine se nomme par équipe, pour la phase (écran *Effectifs*) et pour une journée (vue *Journée*).
 
+**Bilan d'une journée.** La vue *Journée* s'ouvre sur l'onglet *📊 Bilan* : toutes les équipes de la journée sur un écran, avec en tête ce qui manque (places à pourvoir, joueurs placés indispo ou brûlés, brûlages projetés, joueurs à confirmer). Une équipe est *prête* quand ses 4 joueurs sont placés sans indispo ni brûlé. Un slot vide ouvre le choix du joueur, l'en-tête d'une équipe ouvre sa composition ; les joueurs dispo non placés et le nombre de joueurs sans réponse suivent. Les verdicts sont ceux de l'image de partage.
+
 **Migration depuis TT Team Planner.**
 
 1. Désactiver TT Team Planner, **sans le supprimer** (sa suppression efface ses tables). Tant qu'il est actif, la gestion des équipes intégrée reste en pause.
