@@ -3,7 +3,7 @@ Contributors: robinos33
 Tags: table tennis, fftt, club, rankings, results
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.19.1
+Stable tag: 2.20.0
 Requires PHP: 8.4
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -88,6 +88,9 @@ Nothing, by default: reinstalling the plugin finds everything again. To erase al
 Yes. The plugin exposes six filters: `monclubtt_get_evenements`, `monclubtt_get_joueurs`, `monclubtt_get_equipes`, `monclubtt_get_classement_poule`, `monclubtt_get_rencontres_poule`, `monclubtt_get_feuille_rencontre`. See the documentation for usage.
 
 == Changelog ==
+
+= 2.20.0 =
+* Added: pong: Christmas decorations from December 1st to 25th: snow behind the table, string lights on the barriers and a Santa hat on the players (photo or avatar). Uses the visitor's device date; `?pong-noel=1` (or `0`) forces them on or off for testing
 
 = 2.19.1 =
 * Fixed: team management: the availability link page only shows the phase chosen when the email was sent (it always showed phase 1 then phase 2), and the server rejects answers for another phase. Links sent before 2.19.0 still show both phases
