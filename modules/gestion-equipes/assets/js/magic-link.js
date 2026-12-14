@@ -17,7 +17,7 @@
   ];
   var ROUNDS_PER_PHASE = 7;
 
-  var state = { player: null, club: '', season: '', dates: [[], []], fins: [[], []], avail: {}, saving: {}, error: null };
+  var state = { player: null, club: '', season: '', phase: 0, dates: [[], []], fins: [[], []], avail: {}, saving: {}, error: null };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -56,6 +56,7 @@
       state.player = data.player;
       state.club   = data.club_name || '';
       state.season = data.season || '';
+      state.phase  = data.phase === 1 || data.phase === 2 ? data.phase : 0;
       state.dates  = data.journee_dates || [[], []];
       state.fins   = data.journee_dates_fin || [[], []];
       (data.availabilities || []).forEach(function (a) {
@@ -144,13 +145,14 @@
     var h = '<div style="max-width:480px;margin:0 auto;padding:24px 16px 60px">';
     h += '<div style="font-size:20px;font-weight:800;color:#1e293b;margin-bottom:2px">Bonjour ' + esc(state.player.first_name) + ' 👋</div>';
     h += '<div style="font-size:13px;color:#64748b;margin-bottom:22px;line-height:1.5">' +
-      esc(state.club) + ' · saison ' + esc(state.season) + '<br>Indique tes disponibilités pour chaque journée.</div>';
+      esc(state.club) + ' · saison ' + esc(state.season) + (state.phase ? ' · phase ' + state.phase : '') + '<br>Indique tes disponibilités pour chaque journée.</div>';
 
     if (state.error) {
       h += '<div style="background:#fee2e2;color:#b91c1c;padding:10px 12px;border-radius:8px;font-size:12px;margin-bottom:18px">' + esc(state.error) + '</div>';
     }
 
-    h += renderPhase(1) + renderPhase(2);
+    // Lien envoyé pour une phase : elle seule. Ancien lien (phase 0) : les deux.
+    h += state.phase ? renderPhase(state.phase) : renderPhase(1) + renderPhase(2);
     h += '</div>';
     ROOT.innerHTML = h;
   }

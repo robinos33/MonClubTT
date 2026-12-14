@@ -12,7 +12,15 @@ final class MagicLink
         public readonly string $season,
         public readonly string $expiresAt,
         public readonly ?string $usedAt,
+        /** Phase visée par l'envoi (1 ou 2) ; 0 pour un lien émis avant la 2.19.0 (toutes phases). */
+        public readonly int $phase = 0,
     ) {}
+
+    /** Le lien autorise-t-il une réponse pour cette phase ? */
+    public function allowsPhase(int $phase): bool
+    {
+        return $this->phase === 0 || $this->phase === $phase;
+    }
 
     public function isExpired(): bool
     {
@@ -29,6 +37,7 @@ final class MagicLink
             season:    (string) $row['season'],
             expiresAt: (string) $row['expires_at'],
             usedAt:    $row['used_at'] ?? null,
+            phase:     (int) ($row['phase'] ?? 0),
         );
     }
 }
