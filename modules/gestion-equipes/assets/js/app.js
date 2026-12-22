@@ -1751,7 +1751,7 @@
     // Email field
     h += '<div>';
     h += '<label style="display:block;font-size:11px;font-weight:600;color:' + t.ink2 + ';text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">E-mail</label>';
-    h += '<input data-input="edit-email" type="email" value="' + esc(S.editEmail) + '" placeholder="joueur@exemple.fr" style="' + fieldStyle + '">';
+    h += '<input data-input="edit-email" type="text" inputmode="email" autocapitalize="off" value="' + esc(S.editEmail) + '" placeholder="joueur@exemple.fr" style="' + fieldStyle + '">';
     h += '</div>';
 
     // Notes textarea
@@ -2264,24 +2264,17 @@
     if (!root) return;
     var active = document.activeElement && root.contains(document.activeElement) ? document.activeElement : null;
     var prevInput = active ? active.dataset.input : null;
+    var prevStart = active ? active.selectionStart : null;
+    var prevEnd   = active ? active.selectionEnd : null;
     root.innerHTML = renderApp();
     attachEvents();
-    if (S.picker) {
-      var pi = root.querySelector('[data-input="picker-search"]');
-      if (pi) { pi.focus(); }
-    } else if (prevInput === 'search' && S.screen === 'joueurs') {
-      var si = root.querySelector('[data-input="search"]');
-      if (si) { si.focus(); try { si.setSelectionRange(S.searchQ.length, S.searchQ.length); } catch (e) {} }
-    } else if (prevInput === 'dispos-search' && S.journeeView === 'dispos') {
-      var ds = root.querySelector('[data-input="dispos-search"]');
-      if (ds) { ds.focus(); try { ds.setSelectionRange(S.disposQ.length, S.disposQ.length); } catch (e) {} }
-    } else if (prevInput === 'edit-phone') {
-      var ef = root.querySelector('[data-input="edit-phone"]');
-      if (ef) { ef.focus(); try { ef.setSelectionRange(ef.value.length, ef.value.length); } catch (e) {} }
-    } else if (prevInput === 'edit-notes') {
-      var nt = root.querySelector('[data-input="edit-notes"]');
-      if (nt) { nt.focus(); }
-    }
+    // innerHTML recrée les champs : on rend le focus et le curseur à celui qui les avait.
+    // Le choix d'un joueur prend le focus dès son ouverture.
+    var focusInput = S.picker ? 'picker-search' : prevInput;
+    var el = focusInput ? root.querySelector('[data-input="' + focusInput + '"]') : null;
+    if (!el) return;
+    el.focus();
+    if (focusInput === prevInput && typeof prevStart === 'number') el.setSelectionRange(prevStart, prevEnd);
   }
 
   function attachEvents() {
