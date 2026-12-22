@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.20.1] — 2026-12-22
+
+### Corrigé
+
+- **Gestion des équipes › Recherche d'un joueur** : la saisie fonctionne à nouveau à l'ajout d'un joueur à un effectif (le champ perdait le focus à chaque lettre) et au choix d'un joueur pour une compo (les lettres s'inscrivaient à l'envers). Le curseur reste aussi en place quand on corrige le milieu d'un mot, et dans la fiche de contact d'un joueur.
+
 ## [2.20.0] — 2026-12-14
 
 ### Ajouté
