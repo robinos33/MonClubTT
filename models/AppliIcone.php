@@ -6,7 +6,8 @@ if ( ! class_exists( 'MonClubTT_AppliIcone' ) ) {
 /**
  * Icône d'une appli de l'écran d'accueil, rendue avec GD : le logo du club
  * sur fond blanc, et un bandeau aux couleurs du club qui dit de quelle appli
- * il s'agit (« ÉQUIPE 3 », « PONG »). Sans bandeau, le logo seul.
+ * il s'agit (« ÉQUIPE 3 », « GESTION / ÉQUIPES » sur deux lignes). Sans
+ * bandeau, le logo seul.
  *
  * L'image fait exactement la taille demandée : le manifest annonce des tailles
  * vraies, quel que soit le format du logo d'origine.
@@ -17,6 +18,9 @@ class MonClubTT_AppliIcone {
     /** Hauteur du bandeau, en part de l'icône. */
     const BANDEAU = 0.30;
 
+    /** Hauteur du bandeau quand le texte tient sur deux lignes. */
+    const BANDEAU_DOUBLE = 0.40;
+
     /** GD avec PNG disponible. */
     public static function disponible() {
         return function_exists('imagecreatetruecolor') && function_exists('imagepng');
@@ -25,7 +29,7 @@ class MonClubTT_AppliIcone {
     /**
      * @param int    $taille  Côté de l'icône, en pixels.
      * @param string $source  Image du logo (chemin), '' pour un fond uni.
-     * @param string $libelle Texte du bandeau, '' pour ne pas en mettre.
+     * @param string $libelle Texte du bandeau (« \n » pour deux lignes), '' pour ne pas en mettre.
      * @param string $couleur Couleur du bandeau (#rrggbb).
      * @param string $police  Police TrueType du bandeau.
      * @return string|null PNG binaire, null si GD est indisponible.
@@ -41,7 +45,8 @@ class MonClubTT_AppliIcone {
 
         // Sans FreeType, pas de texte lisible : le logo seul.
         $libelle = self::freetype($police) ? trim((string) $libelle) : '';
-        $bandeau = $libelle !== '' ? (int) round($n * self::BANDEAU) : 0;
+        $lignes  = $libelle !== '' ? explode("\n", $libelle) : array();
+        $bandeau = empty($lignes) ? 0 : (int) round($n * (count($lignes) > 1 ? self::BANDEAU_DOUBLE : self::BANDEAU));
 
         $marge = (int) round($n * ($bandeau > 0 ? 0.07 : 0.10));
         self::logo($im, $source, $marge, $marge, $n - 2 * $marge, $n - $bandeau - 2 * $marge);
@@ -50,7 +55,7 @@ class MonClubTT_AppliIcone {
             list($r, $g, $b) = self::rgb($couleur);
             imagefilledrectangle($im, 0, $n - $bandeau, $n - 1, $n - 1, imagecolorallocate($im, $r, $g, $b));
             $encre = self::clair($r, $g, $b) ? imagecolorallocate($im, 0x23, 0x34, 0x4a) : imagecolorallocate($im, 255, 255, 255);
-            self::texte($im, $police, $libelle, $n, $n - $bandeau, $bandeau, $encre);
+            self::texte($im, $police, $lignes, $n, $n - $bandeau, $bandeau, $encre);
         }
 
         ob_start();
@@ -83,18 +88,28 @@ class MonClubTT_AppliIcone {
         imagedestroy($src);
     }
 
-    /** Texte centré dans le bandeau, réduit jusqu'à tenir dans 86 % de la largeur. */
-    private static function texte($im, $police, $texte, $n, $haut, $bandeau, $encre) {
-        $taille = $bandeau * 0.42;
-        while ($taille > 6 && self::largeur($police, $taille, $texte) > $n * 0.86) {
-            $taille -= 0.5;
+    /**
+     * Lignes centrées dans le bandeau, de même taille, réduites jusqu'à tenir
+     * dans 86 % de la largeur.
+     *
+     * @param string[] $lignes
+     */
+    private static function texte($im, $police, array $lignes, $n, $haut, $bandeau, $encre) {
+        $taille = $bandeau * (count($lignes) > 1 ? 0.30 : 0.42);
+        foreach ($lignes as $ligne) {
+            while ($taille > 6 && self::largeur($police, $taille, $ligne) > $n * 0.86) {
+                $taille -= 0.5;
+            }
         }
         // Centrage sur la hauteur des capitales : l'accent de « É » déborde au-dessus.
         $h        = imagettfbbox($taille, 0, $police, 'H');
         $capitale = abs($h[7] - $h[1]);
-        $x        = ($n - self::largeur($police, $taille, $texte)) / 2;
-        $y        = $haut + ($bandeau + $capitale) / 2;
-        imagettftext($im, $taille, 0, (int) round($x), (int) round($y), $encre, $police, $texte);
+        $pas      = $capitale * 1.5;
+        $y        = $haut + ($bandeau + $capitale - (count($lignes) - 1) * $pas) / 2;
+        foreach ($lignes as $i => $ligne) {
+            $x = ($n - self::largeur($police, $taille, $ligne)) / 2;
+            imagettftext($im, $taille, 0, (int) round($x), (int) round($y + $i * $pas), $encre, $police, $ligne);
+        }
     }
 
     private static function largeur($police, $taille, $texte) {

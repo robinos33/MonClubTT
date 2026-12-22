@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.21.0] — 2026-12-22
+
+### Modifié
+
+- **Gestion des équipes › Écran d'accueil** : l'application installée s'appelle « Gestion équipes » et son icône porte le logo du club avec un bandeau « GESTION ÉQUIPES » à sa couleur, comme les applis d'équipe. Sur iPhone, retirer l'ancienne icône et l'ajouter à nouveau pour en profiter.
+
+### Corrigé
+
+- **Gestion des équipes › Effectifs** : après l'ajout d'un joueur, le choix reste ouvert sur l'équipe en cours, avec son nombre de joueurs, pour enchaîner les ajouts. À la fermeture, on retrouve l'équipe d'où l'on venait au lieu du haut de la page.
+- **Gestion des équipes › Retour arrière** : la flèche de l'application et le retour du téléphone ramènent là où l'on était dans la page. Dans le choix d'un joueur, ils le ferment au lieu de quitter les effectifs.
+- **Gestion des équipes** : une action qui ne change pas d'écran (retirer un joueur, nommer un capitaine…) ne fait plus remonter en haut de la page.
+- **Gestion des équipes › Fiche joueur** : quitter une fiche en cours de modification par le retour du téléphone n'ouvre plus la fiche suivante en modification.
+
 ## [2.20.1] — 2026-12-22
 
 ### Corrigé

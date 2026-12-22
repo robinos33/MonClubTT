@@ -362,7 +362,7 @@ class MonClubTT_AppliWP {
             return $icones;
         }
 
-        $source = $this->sourceIcone();
+        $source = self::sourceIcone();
         if ($source !== null && $source['largeur'] === $source['hauteur'] && $source['largeur'] >= 144) {
             return array(array('src' => $source['url'], 'sizes' => $source['largeur'] . 'x' . $source['hauteur'], 'type' => self::typeImage($source['url']), 'purpose' => 'any'));
         }
@@ -378,9 +378,9 @@ class MonClubTT_AppliWP {
      *
      * @return array{chemin: string, url: string, largeur: int, hauteur: int}|null
      */
-    private function sourceIcone() {
-        $logo  = $this->image((int) get_option(MonClubTT_Constantes::MONCLUBTT_LOGO, 0));
-        $icone = $this->image((int) get_option('site_icon', 0));
+    private static function sourceIcone() {
+        $logo  = self::image((int) get_option(MonClubTT_Constantes::MONCLUBTT_LOGO, 0));
+        $icone = self::image((int) get_option('site_icon', 0));
         if ($logo !== null && $logo['largeur'] === $logo['hauteur']) {
             return $logo;
         }
@@ -388,7 +388,7 @@ class MonClubTT_AppliWP {
     }
 
     /** @return array{chemin: string, url: string, largeur: int, hauteur: int}|null */
-    private function image($id) {
+    private static function image($id) {
         if ($id <= 0) {
             return null;
         }
@@ -409,16 +409,25 @@ class MonClubTT_AppliWP {
      * @param array<string, mixed> $contexte
      */
     private function iconeGeneree(array $contexte, $taille) {
+        $identite = $contexte['identite'];
+        $nom      = $identite['cle'] !== '' ? strtolower($identite['cle']) : 'p' . (int) $contexte['page']->ID;
+        return self::urlIcone($nom, (string) $contexte['icone'], $taille);
+    }
+
+    /**
+     * URL d'une icône générée, pour toute appli du plugin (équipe, pong,
+     * gestion des équipes). $nom identifie l'appli dans le nom du fichier.
+     *
+     * @return string|null
+     */
+    public static function urlIcone($nom, $libelle, $taille) {
         if (!MonClubTT_AppliIcone::disponible()) {
             return null;
         }
-        $identite = $contexte['identite'];
-        $nom      = $identite['cle'] !== '' ? strtolower($identite['cle']) : 'p' . (int) $contexte['page']->ID;
-        $libelle  = (string) $contexte['icone'];
-        $source   = $this->sourceIcone();
-        $chemin   = $source !== null ? $source['chemin'] : plugin_dir_path($this->fichierPlugin) . 'modules/gestion-equipes/assets/icons/icon-512.png';
+        $source   = self::sourceIcone();
+        $chemin   = $source !== null ? $source['chemin'] : plugin_dir_path(MONCLUBTT_PLUGIN_FILE) . 'modules/gestion-equipes/assets/icons/icon-512.png';
         $couleur  = monclubtt_get_couleurs()['primaire'];
-        $police   = plugin_dir_path($this->fichierPlugin) . 'assets/fonts/LiberationSans-Bold.ttf';
+        $police   = plugin_dir_path(MONCLUBTT_PLUGIN_FILE) . 'assets/fonts/LiberationSans-Bold.ttf';
 
         $empreinte = substr(md5(implode('|', array(self::VERSION_ICONE, $chemin, (string) @filemtime($chemin), $libelle, $couleur))), 0, 10); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- fichier absent : empreinte sans date
         $uploads   = wp_upload_dir(null, false);
@@ -446,7 +455,7 @@ class MonClubTT_AppliWP {
         if ($generee !== null) {
             return $generee;
         }
-        $source = $this->sourceIcone();
+        $source = self::sourceIcone();
         return $source !== null ? $source['url'] : $this->iconePlugin(192);
     }
 

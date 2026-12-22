@@ -233,9 +233,31 @@ class Assets
         return get_option('monclubtt_ge_pwa_enabled', '1') === '1';
     }
 
-    /** Icônes du manifest — le logo TT Team Planner livré avec le plugin. */
+    /** Nom de l'application, sous l'icône de l'écran d'accueil. */
+    public static function pwaName(): string
+    {
+        return __('Gestion équipes', 'mon-club-tt');
+    }
+
+    /** Logo du club et bandeau « GESTION ÉQUIPES », null si le serveur ne peut pas les dessiner. */
+    private static function clubIconUrl(int $size): ?string
+    {
+        return \MonClubTT_AppliWP::urlIcone('gestion', "GESTION\nÉQUIPES", $size);
+    }
+
+    /** Icônes du manifest — à défaut de celles du club, le logo livré avec le plugin. */
     public static function pwaIcons(): array
     {
+        $small = self::clubIconUrl(192);
+        $large = self::clubIconUrl(512);
+        if ($small !== null && $large !== null) {
+            // « any » seul : un masque rond couperait le texte du bandeau.
+            return [
+                ['src' => $small, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => $large, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+            ];
+        }
+
         return [
             [
                 'src'     => MONCLUBTT_GE_URL . 'assets/icons/icon-192.png',
@@ -255,6 +277,6 @@ class Assets
     /** Icône pour apple-touch-icon : iOS ignore le manifest. */
     public static function pwaIconUrl(): string
     {
-        return MONCLUBTT_GE_URL . 'assets/icons/icon-512.png';
+        return self::clubIconUrl(180) ?? MONCLUBTT_GE_URL . 'assets/icons/icon-512.png';
     }
 }

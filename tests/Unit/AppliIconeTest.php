@@ -43,6 +43,15 @@ final class AppliIconeTest extends TestCase
         $this->assertSame(0xffffff, imagecolorat($im, 2, 2) & 0xffffff);
     }
 
+    public function test_should_paint_taller_band_for_two_lines(): void
+    {
+        $im = imagecreatefromstring((string) MonClubTT_AppliIcone::rendre(512, self::LOGO, "GESTION\nÉQUIPES", '#0d6b4a', self::POLICE));
+
+        // 35 % depuis le bas : bandeau sur deux lignes, fond blanc sur une seule.
+        $this->assertSame(0x0d6b4a, imagecolorat($im, 2, 333) & 0xffffff);
+        $this->assertSame(0xffffff, imagecolorat($im, 2, 300) & 0xffffff);
+    }
+
     public function test_should_render_logo_alone_without_label_or_logo_file(): void
     {
         $im = imagecreatefromstring((string) MonClubTT_AppliIcone::rendre(192, '/chemin/inexistant.png', '', '#0d6b4a', self::POLICE));

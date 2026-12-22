@@ -1871,11 +1871,12 @@
     h += '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid ' + t.bord + '">';
     h += '<button data-action="squad-picker-close" style="width:28px;height:28px;border-radius:6px;border:none;background:' + t.surf2 + ';color:' + t.ink2 + ';font-size:16px;cursor:pointer">‹</button>';
     h += '<span style="flex:1;font-size:13px;font-weight:700;color:' + t.ink + '">Ajouter à ' + esc(teamName) + '</span>';
+    h += '<span style="font-size:11px;color:' + t.ink2 + '">' + squadIds.length + ' joueur' + (squadIds.length > 1 ? 's' : '') + '</span>';
     h += '</div>';
     h += '<div style="padding:8px 10px;border-bottom:1px solid ' + t.bord + '">';
     h += '<input data-input="squad-picker-search" value="' + esc(S.squadPickerQ) + '" placeholder="Rechercher…" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid ' + t.bord + ';border-radius:8px;background:' + t.surf2 + ';color:' + t.ink + ';font-size:13px;outline:none">';
     h += '</div>';
-    h += '<div style="max-height:340px;overflow-y:auto">';
+    h += '<div data-scroll="squad-picker|' + esc(teamCode + '|' + S.squadPickerQ) + '" style="max-height:340px;overflow-y:auto">';
     if (!available.length) {
       h += '<div style="padding:20px;text-align:center;font-size:12px;color:' + t.ink2 + '">Aucun joueur disponible</div>';
     }
@@ -2235,7 +2236,7 @@
     return '<div style="width:100%;height:100%;display:flex;flex-direction:column;background:' + t.bg + ';color:' + t.ink + ';overflow:hidden;position:relative">' +
       renderPwaBanner() +
       off +
-      '<div style="flex:1;overflow-y:auto;overflow-x:hidden;background:' + t.bg + ';-webkit-overflow-scrolling:touch">' + screen + '</div>' +
+      '<div data-scroll="' + esc(viewKey()) + '" style="flex:1;overflow-y:auto;overflow-x:hidden;background:' + t.bg + ';-webkit-overflow-scrolling:touch">' + screen + '</div>' +
       renderNav() +
       (S.picker ? renderPicker() : '') +
       (S.deleteConfirm ? renderDeleteConfirm() : '') +
@@ -2260,14 +2261,42 @@
     render();
   }
 
+  // Identifie la vue affichée : tant qu'elle ne change pas, un rendu garde le défilement.
+  function viewKey() {
+    var key = [S.screen];
+    if (S.screen === 'journee') key.push(S.phase, S.journeeN, S.journeeView, S.activeTeamI);
+    if (S.screen === 'player')  key.push(S.playerId, S.playerEdit);
+    if (S.screen === 'squads')  key.push(S.phase, S.squadPickerTeam);
+    return key.join('|');
+  }
+
+  var scrolls = {};         // dernier défilement connu de chaque vue
+  var returning = false;    // le prochain rendu suit un retour arrière
+
   function render() {
     if (!root) return;
+    var shown = {};
+    root.querySelectorAll('[data-scroll]').forEach(function (z) {
+      shown[z.dataset.scroll] = true;
+      scrolls[z.dataset.scroll] = z.scrollTop;
+    });
     var active = document.activeElement && root.contains(document.activeElement) ? document.activeElement : null;
     var prevInput = active ? active.dataset.input : null;
     var prevStart = active ? active.selectionStart : null;
     var prevEnd   = active ? active.selectionEnd : null;
     root.innerHTML = renderApp();
     attachEvents();
+    restoreFocus(prevInput, prevStart, prevEnd);
+    // Après le focus, qui peut faire défiler la page.
+    // Même vue ou retour arrière : on retrouve sa place. Sinon, haut de page.
+    root.querySelectorAll('[data-scroll]').forEach(function (z) {
+      var key = z.dataset.scroll;
+      z.scrollTop = (shown[key] || returning) ? (scrolls[key] || 0) : 0;
+    });
+    returning = false;
+  }
+
+  function restoreFocus(prevInput, prevStart, prevEnd) {
     // innerHTML recrée les champs : on rend le focus et le curseur à celui qui les avait.
     // Le choix d'un joueur prend le focus dès son ouverture.
     var focusInput = S.picker ? 'picker-search' : prevInput;
@@ -2309,16 +2338,33 @@
     });
   }
 
+  var squadAdding = 0; // ajouts en attente de réponse
+
+  // Le choix a son entrée d'historique : le retour du téléphone le ferme.
+  function squadPickerOpen(teamCode) {
+    history.pushState({ squadPicker: true }, '', screenToHash(S));
+    setState({ squadPickerTeam: teamCode, squadPickerQ: '' });
+  }
+
+  function squadPickerClose() { history.back(); } // applyHash ferme le choix
+
+  // Le choix reste ouvert sur l'équipe, pour enchaîner les ajouts.
   function squadAdd(teamCode, playerId) {
     var season = cfg.season || '';
     var phase  = S.phase + 1;
     // Optimiste
     var next = S.squads.concat([{ team_code: teamCode, phase: phase, season: season, player_id: playerId, position: 999 }]);
-    setState({ squads: next, squadPickerTeam: null, squadPickerQ: '' });
+    var searched = S.squadPickerQ !== '';
+    setState({ squads: next, squadPickerQ: '' });
+    // Sans recherche en cours, pas de focus : il ouvrirait le clavier sur mobile.
+    if (searched) root.querySelector('[data-input="squad-picker-search"]').focus({ preventScroll: true });
+    // Recharger avant la fin des autres ajouts ferait réapparaître leurs joueurs dans le choix.
+    var done = function () { if (--squadAdding === 0) loadSquads(); };
+    squadAdding++;
     apiFetch('/phase-squads', {
       method: 'POST',
       body: JSON.stringify({ season: season, phase: phase, team_code: teamCode, player_id: playerId })
-    }).then(function () { loadSquads(); }).catch(function () { loadSquads(); });
+    }).then(done, done);
   }
 
   function squadRemove(teamCode, playerId) {
@@ -2718,9 +2764,9 @@
       case 'picker-close': setState({ picker: null, pickerQ: '' }); break;
       case 'picker-clear':      S.pickerQ = ''; render(); break;
       case 'squad-picker-open':
-        setState({ squadPickerTeam: el.dataset.team, squadPickerQ: '' }); break;
+        squadPickerOpen(el.dataset.team); break;
       case 'squad-picker-close':
-        setState({ squadPickerTeam: null, squadPickerQ: '' }); break;
+        squadPickerClose(); break;
       case 'squad-add':
         squadAdd(el.dataset.team, parseInt(el.dataset.playerId)); break;
       case 'squad-remove':
@@ -2824,10 +2870,14 @@
 
   function pushHash(s) {
     var hash = screenToHash(s);
-    if (w.location.hash !== hash) history.pushState(null, '', hash);
+    if (w.location.hash === hash) return;
+    // Quitter le choix d'un joueur par un onglet consomme son entrée d'historique.
+    if (history.state && history.state.squadPicker) history.replaceState({ from: '#squads' }, '', hash);
+    else history.pushState({ from: w.location.hash || '#' }, '', hash);
   }
 
   function goTab(id) {
+    if (id === 'squads' && S.squadPickerTeam) { squadPickerClose(); return; }
     var map = { dashboard: 'dashboard', journees: 'journee', joueurs: 'joueurs', squads: 'squads', reglages: 'reglages' };
     setState({ tab: id, screen: map[id] || id, squadPickerTeam: null, squadPickerQ: '' });
     if (id === 'journees') { loadCompositions(); }
@@ -2835,10 +2885,15 @@
   }
 
   function goBack() {
-    if (S.screen === 'historique') { setState({ screen: S.tab === 'journees' ? 'journee' : 'reglages' }); return; }
-    if (S.screen === 'player')  { setState({ screen: S.tab === 'joueurs' ? 'joueurs' : 'journee' }); }
-    else if (S.screen === 'journee') { setState({ screen: 'dashboard', tab: 'dashboard' }); }
-    else { setState({ screen: 'dashboard', tab: 'dashboard' }); }
+    if (S.squadPickerTeam) { squadPickerClose(); return; }
+    var target = { screen: 'dashboard', tab: 'dashboard' };
+    if (S.screen === 'historique') target = { screen: S.tab === 'journees' ? 'journee' : 'reglages' };
+    if (S.screen === 'player')     target = { screen: S.tab === 'joueurs' ? 'joueurs' : 'journee' };
+    // Si on en vient, vrai retour : sinon le retour du téléphone ramènerait ici.
+    var hash = screenToHash(Object.assign({}, S, target));
+    if (history.state && history.state.from === hash) { history.back(); return; }
+    returning = true;
+    setState(target);
   }
 
   // ═══════════════════════════════════════════
@@ -2885,7 +2940,9 @@
   // ═══════════════════════════════════════════
   function applyHash() {
     var parsed = hashToState(w.location.hash);
-    Object.assign(S, parsed);
+    // Une fiche quittée en cours de modification ne doit pas rouvrir la suivante en saisie.
+    Object.assign(S, parsed, { squadPickerTeam: null, squadPickerQ: '', playerEdit: false });
+    returning = true;
     if (parsed.screen === 'journee') { loadCompositions(); }
     if (parsed.screen === 'historique' && !S.audit) { loadAudit(); return; }
     render();

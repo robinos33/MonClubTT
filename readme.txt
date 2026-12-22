@@ -3,7 +3,7 @@ Contributors: robinos33
 Tags: table tennis, fftt, club, rankings, results
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.20.1
+Stable tag: 2.21.0
 Requires PHP: 8.4
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -88,6 +88,13 @@ Nothing, by default: reinstalling the plugin finds everything again. To erase al
 Yes. The plugin exposes six filters: `monclubtt_get_evenements`, `monclubtt_get_joueurs`, `monclubtt_get_equipes`, `monclubtt_get_classement_poule`, `monclubtt_get_rencontres_poule`, `monclubtt_get_feuille_rencontre`. See the documentation for usage.
 
 == Changelog ==
+
+= 2.21.0 =
+* Changed: team management: the installed app is named "Gestion équipes" and its icon shows the club logo with a "GESTION ÉQUIPES" band in the club's colour, like the team apps. On iPhone, remove the old icon and add it again
+* Fixed: team management: after adding a player to a squad, the picker stays open on the same team (with its player count) so you can add several in a row, and closing it returns to that team instead of the top of the page
+* Fixed: team management: the app's back arrow and the phone's back button return to where you were on the page; in the squad player picker, they close it instead of leaving the squads screen
+* Fixed: team management: actions that stay on the same screen (removing a player, naming a captain...) no longer scroll back to the top
+* Fixed: team management: leaving a player form with the phone's back button no longer opens the next player in edit mode
 
 = 2.20.1 =
 * Fixed: team management: typing in the player search fields works again when adding a player to a squad (focus was lost after each letter) and when picking a player for a line-up (letters came out reversed). The cursor also stays in place when correcting the middle of a word, and in the player contact form

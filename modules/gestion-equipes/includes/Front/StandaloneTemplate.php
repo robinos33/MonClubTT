@@ -73,7 +73,7 @@ class StandaloneTemplate
             echo '<link rel="apple-touch-icon" href="' . esc_url(Assets::pwaIconUrl()) . '">';
             echo '<meta name="apple-mobile-web-app-capable" content="yes">';
             echo '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
-            echo '<meta name="apple-mobile-web-app-title" content="' . $clubName . '">';
+            echo '<meta name="apple-mobile-web-app-title" content="' . esc_attr(Assets::pwaName()) . '">';
         }
         echo '<link rel="stylesheet" href="' . $cssUrl . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- app shell autonome, wp_enqueue_style() non applicable
         echo '</head>';

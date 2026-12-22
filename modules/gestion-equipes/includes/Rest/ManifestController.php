@@ -12,7 +12,7 @@ use MonClubTT\GestionEquipes\Front\Assets;
  * GET /monclubtt-equipes/v1/manifest
  *
  * Génère le Web App Manifest (installation PWA) à partir des réglages du
- * plugin (nom du club, couleur, icône). Route publique : le manifest n'a
+ * plugin (icône au logo du club). Route publique : le manifest n'a
  * rien de sensible et doit rester accessible même hors session authentifiée.
  */
 class ManifestController
@@ -37,12 +37,11 @@ class ManifestController
             );
         }
 
-        $clubName = \monclubtt_nom_club();
         $startUrl = $this->findFrontPageUrl();
 
         $response = new WP_REST_Response([
-            'name'             => $clubName,
-            'short_name'       => wp_trim_words($clubName, 2, ''),
+            'name'             => Assets::pwaName(),
+            'short_name'       => Assets::pwaName(),
             'description'      => __('Gérez les compositions d’équipes et disponibilités du club.', 'mon-club-tt'),
             'start_url'        => $startUrl,
             'display'          => 'standalone',
