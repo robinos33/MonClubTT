@@ -3,7 +3,7 @@ Contributors: robinos33
 Tags: table tennis, fftt, club, rankings, results
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.21.0
+Stable tag: 2.22.0
 Requires PHP: 8.4
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -88,6 +88,11 @@ Nothing, by default: reinstalling the plugin finds everything again. To erase al
 Yes. The plugin exposes six filters: `monclubtt_get_evenements`, `monclubtt_get_joueurs`, `monclubtt_get_equipes`, `monclubtt_get_classement_poule`, `monclubtt_get_rencontres_poule`, `monclubtt_get_feuille_rencontre`. See the documentation for usage.
 
 == Changelog ==
+
+= 2.22.0 =
+* Added: team management: the player page has two comment tabs, "Commission" (the former internal notes, never shown to the player) and "Joueur" (the message the player left, with its date)
+* Added: team management: players can leave a message to the team committee below their availability, from their personal link
+* Added: team management: the subject of the availability email can be edited before sending, like its message; the club name stays in front
 
 = 2.21.0 =
 * Changed: team management: the installed app is named "Gestion équipes" and its icon shows the club logo with a "GESTION ÉQUIPES" band in the club's colour, like the team apps. On iPhone, remove the old icon and add it again
