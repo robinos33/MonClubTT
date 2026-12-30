@@ -125,7 +125,10 @@ class Assets
             // Modèle personnel du membre, à défaut celui du club.
             'smsTemplates'      => $sms['templates'],
             'smsCustom'         => $sms['custom'],
-            // Texte d'introduction du mail de dispos, modifiable avant chaque envoi.
+            // Objet (après « [Club] ») et texte d'introduction du mail de dispos,
+            // modifiables avant chaque envoi.
+            'magicLinkSubject'  => MagicLinkMailer::defaultSubject(),
+            'magicLinkSubjectMax' => MagicLinkMailer::SUBJECT_MAX_LENGTH,
             'magicLinkMessage'  => MagicLinkMailer::defaultMessage(),
             'canViewAuditLog'   => current_user_can('manage_options'),
             'pwaEnabled'        => self::pwaEnabled(),

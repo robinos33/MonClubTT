@@ -23,6 +23,7 @@ class AuditDescriber
         'AvailabilityController::setAvailability',
         'MagicLinkController::generate',
         'MagicLinkController::setAvailability',
+        'MagicLinkController::setMessage',
         'MatchAppearanceController::declareForfeit',
         'MatchAppearanceController::importAppearances',
         'MatchAppearanceController::unvalidateRound',
@@ -61,7 +62,7 @@ class AuditDescriber
     private const CONTACT_LABELS = [
         'phone' => 'le téléphone',
         'email' => "l'e-mail",
-        'notes' => 'la note',
+        'notes' => 'le commentaire interne',
     ];
 
     public function __construct(private AuditLookup $lookup)
@@ -81,7 +82,7 @@ class AuditDescriber
             'AvailabilityController::setAvailability' => [
                 'status' => $this->lookup->availabilityStatus(self::int($p, 'player_id'), self::str($p, 'season'), self::int($p, 'phase'), self::int($p, 'round'), self::int($p, 'jour') === 2 ? 2 : 1),
             ],
-            'MagicLinkController::setAvailability' => $this->magicLinkSnapshot($p),
+            'MagicLinkController::setAvailability', 'MagicLinkController::setMessage' => $this->magicLinkSnapshot($p),
             'PlayersController::updatePlayer' => ['contact' => $this->lookup->contact(self::int($p, 'id'))],
             // Le nom doit être lu avant : la suppression efface le joueur.
             'PlayersController::deletePlayerPermanently' => ['name' => $this->lookup->playerName(self::int($p, 'id'))],
@@ -158,6 +159,18 @@ class AuditDescriber
                     self::status(self::str($p, 'status') ?: 'unknown'),
                     self::roundDay($round, $phase, self::int($p, 'jour'))
                 ), ['season' => (string) $before['season'], 'team_code' => '', 'actor' => $name, 'user_id' => 0, 'source' => 'lien joueur']);
+
+            // Comme pour les contacts : le journal dit qu'il a écrit, pas quoi.
+            case 'MagicLinkController::setMessage':
+                if (empty($before['player_id']) || empty($result['changed'])) {
+                    return null;
+                }
+                return $entry('player.message', self::str($result, 'player_message') !== ''
+                    ? 'a laissé un message à la commission équipes'
+                    : 'a effacé son message à la commission équipes', [
+                    'season' => (string) $before['season'], 'team_code' => '',
+                    'actor' => $this->lookup->playerName((int) $before['player_id']), 'user_id' => 0, 'source' => 'lien joueur',
+                ]);
 
             case 'MagicLinkController::generate':
                 $sent = array_column(array_filter((array) ($result['results'] ?? []), fn ($r): bool => is_array($r) && ($r['status'] ?? '') === 'sent'), 'name');

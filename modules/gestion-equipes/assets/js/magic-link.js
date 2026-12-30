@@ -17,7 +17,8 @@
   ];
   var ROUNDS_PER_PHASE = 7;
 
-  var state = { player: null, club: '', season: '', phase: 0, dates: [[], []], fins: [[], []], avail: {}, saving: {}, error: null };
+  var state = { player: null, club: '', season: '', phase: 0, dates: [[], []], fins: [[], []], avail: {}, saving: {}, error: null,
+    message: '', messageSaved: '', messageMax: 1000, messageSaving: false, messageNote: '' };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -59,6 +60,8 @@
       state.phase  = data.phase === 1 || data.phase === 2 ? data.phase : 0;
       state.dates  = data.journee_dates || [[], []];
       state.fins   = data.journee_dates_fin || [[], []];
+      state.message = state.messageSaved = data.player_message || '';
+      state.messageMax = data.message_max_length || state.messageMax;
       (data.availabilities || []).forEach(function (a) {
         state.avail[key(a.phase, a.round)] = a.status;
         state.avail[key(a.phase, a.round, 2)] = a.status_fin || 'unknown';
@@ -88,6 +91,49 @@
       state.error = 'Enregistrement impossible, réessaie.';
       render();
     });
+  }
+
+  function saveMessage() {
+    if (state.messageSaving) return;
+    var sent = state.message;
+    state.messageSaving = true;
+    state.messageNote = '';
+    render();
+
+    apiFetch('/magic-links/' + TOKEN + '/message', {
+      method: 'POST',
+      body: JSON.stringify({ message: sent })
+    }).then(function (res) {
+      state.messageSaved = res.player_message || '';
+      // Texte repris pendant l'envoi : on garde la saisie, encore à envoyer.
+      if (state.message === sent) state.message = state.messageSaved;
+      state.messageSaving = false;
+      state.messageNote = state.messageSaved ? 'Message envoyé ✓' : 'Message effacé ✓';
+      render();
+    }).catch(function () {
+      state.messageSaving = false;
+      state.messageNote = 'Envoi impossible, réessaie.';
+      render();
+    });
+  }
+
+  function messageDirty() { return state.message.trim() !== state.messageSaved.trim(); }
+
+  function messageLabel() {
+    if (state.messageSaving) return 'Envoi…';
+    if (state.messageSaved && !state.message.trim()) return 'Effacer mon message';
+    return state.messageSaved ? 'Mettre à jour mon message' : 'Envoyer mon message';
+  }
+
+  function renderMessage() {
+    var off = state.messageSaving || !messageDirty();
+    return '<div style="margin-bottom:22px">' +
+      '<label for="ttp-message" style="display:block;font-size:14px;font-weight:700;color:#1e293b;margin-bottom:4px">Message à la commission équipes</label>' +
+      '<div id="ttp-message-help" style="font-size:12px;color:#64748b;line-height:1.5;margin-bottom:8px">Facultatif : une contrainte, une préférence, une date de retour… Seule la commission équipes le lit.</div>' +
+      '<textarea id="ttp-message" rows="4" maxlength="' + state.messageMax + '" aria-describedby="ttp-message-help" style="width:100%;padding:10px 12px;border:1px solid #94a3b8;border-radius:8px;background:#fff;color:#1e293b;font-family:inherit;font-size:16px;line-height:1.4;resize:vertical">' + esc(state.message) + '</textarea>' +
+      '<button data-message-save' + (off ? ' disabled' : '') + ' style="width:100%;margin-top:8px;padding:12px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-size:14px;font-weight:700;opacity:' + (off ? '0.5' : '1') + ';cursor:' + (off ? 'default' : 'pointer') + '">' + messageLabel() + '</button>' +
+      '<div data-message-note role="status" style="font-size:12px;color:#475569;margin-top:8px;min-height:18px;text-align:center">' + esc(state.messageNote) + '</div>' +
+    '</div>';
   }
 
   function buttons(phase, round, jour, label) {
@@ -153,11 +199,37 @@
 
     // Lien envoyé pour une phase : elle seule. Ancien lien (phase 0) : les deux.
     h += state.phase ? renderPhase(state.phase) : renderPhase(1) + renderPhase(2);
+    h += renderMessage();
     h += '</div>';
+
+    // innerHTML recrée le champ : une dispo enregistrée pendant la saisie ne doit pas la couper.
+    var prev = d.activeElement && d.activeElement.id === 'ttp-message' ? d.activeElement : null;
+    var from = prev ? prev.selectionStart : 0;
+    var to   = prev ? prev.selectionEnd : 0;
     ROOT.innerHTML = h;
+    if (prev) {
+      var field = d.getElementById('ttp-message');
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(from, to);
+    }
   }
 
+  // Saisie sans re-rendu : seul le bouton suit.
+  ROOT.addEventListener('input', function (e) {
+    if (e.target.id !== 'ttp-message') return;
+    state.message = e.target.value;
+    state.messageNote = '';
+    ROOT.querySelector('[data-message-note]').textContent = '';
+    var btn = ROOT.querySelector('[data-message-save]');
+    var off = state.messageSaving || !messageDirty();
+    btn.disabled = off;
+    btn.style.opacity = off ? '0.5' : '1';
+    btn.style.cursor = off ? 'default' : 'pointer';
+    btn.textContent = messageLabel();
+  });
+
   ROOT.addEventListener('click', function (e) {
+    if (e.target.closest('[data-message-save]')) { saveMessage(); return; }
     var el = e.target.closest('button[data-status]');
     if (!el) return;
     setStatus(parseInt(el.dataset.phase, 10), parseInt(el.dataset.round, 10), el.dataset.status, el.dataset.jour === '2' ? 2 : 1);

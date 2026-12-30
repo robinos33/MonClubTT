@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Ajouté
+
+- **Gestion des équipes › Commentaires** : la fiche d'un joueur a deux onglets. « Commission » reprend les notes internes, que le joueur ne voit pas ; « Joueur » affiche le message qu'il a laissé, avec sa date. Une pastille signale l'onglet renseigné.
+- **Gestion des équipes › Lien de dispos** : le joueur peut laisser un « Message à la commission équipes » sous ses disponibilités, le modifier ou l'effacer.
+- **Gestion des équipes › Mail de dispos** : l'objet du mail (« Tes disponibilités » par défaut) se modifie avant l'envoi, comme le message. Le nom du club reste devant.
+
 ## [2.21.0] — 2026-12-22
 
 ### Modifié

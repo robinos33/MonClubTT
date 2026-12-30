@@ -24,6 +24,10 @@ final class Player
         public readonly bool $isActive = true,
         public readonly int $bestOfficialPoints = 0,
         public readonly string $bestOfficialSeason = '',
+        /** Message du joueur à la commission équipes, saisi depuis son lien de dispos. */
+        public readonly string $playerMessage = '',
+        /** Date du message (heure du site), null sans message. */
+        public readonly ?string $playerMessageAt = null,
     ) {}
 
     public function fullName(): string
@@ -57,6 +61,8 @@ final class Player
             isActive:      ! array_key_exists('is_active', $row) || (bool) $row['is_active'],
             bestOfficialPoints: (int) ($row['best_official_points'] ?? 0),
             bestOfficialSeason: (string) ($row['best_official_season'] ?? ''),
+            playerMessage: (string) ($row['player_message'] ?? ''),
+            playerMessageAt: $row['player_message_at'] ?? null,
         );
     }
 
@@ -80,6 +86,8 @@ final class Player
             'is_active'      => $this->isActive,
             'best_official_points' => $this->bestOfficialPoints,
             'best_official_season' => $this->bestOfficialSeason,
+            'player_message'    => $this->playerMessage,
+            'player_message_at' => $this->playerMessageAt,
         ];
     }
 }

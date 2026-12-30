@@ -43,6 +43,15 @@ class MagicLinkMailer
     /** Longueur maximale du texte d'introduction saisi par le coach. */
     public const MESSAGE_MAX_LENGTH = 2000;
 
+    /** Longueur maximale de l'objet saisi par le coach (hors « [Club] »). */
+    public const SUBJECT_MAX_LENGTH = 120;
+
+    /** Objet du premier envoi, sans le « [Club] », proposé (et modifiable) dans l'appli. */
+    public static function defaultSubject(): string
+    {
+        return __('Tes disponibilités', 'mon-club-tt');
+    }
+
     /** Texte d'introduction du premier envoi, proposé (et modifiable) dans l'appli. */
     public static function defaultMessage(): string
     {
@@ -54,6 +63,8 @@ class MagicLinkMailer
      * @param int    $phase     Phase dont on liste les journées ; 0 = phase active.
      * @param string $message   Texte d'introduction (texte brut) ; vide = texte par défaut.
      *                          Ignoré pour une relance, qui a son propre texte.
+     * @param string $subject   Objet sans le « [Club] » ; vide = objet par défaut.
+     *                          Ignoré pour une relance, comme le texte.
      */
     public function send(
         string $email,
@@ -62,7 +73,8 @@ class MagicLinkMailer
         string $expiresAt,
         int $phase = 0,
         bool $isReminder = false,
-        string $message = ''
+        string $message = '',
+        string $subject = ''
     ): bool {
         $club     = $this->clubName();
         $until    = $this->validUntil($expiresAt);
@@ -90,7 +102,7 @@ class MagicLinkMailer
         add_action('phpmailer_init', $addAltBody);
         $sent = wp_mail(
             $email,
-            $this->subject($club, $isReminder),
+            $this->subject($club, $isReminder, $subject),
             $this->renderHtml($firstName, $club, $url, $until, $intro, $journees, $isReminder),
             $headers
         );
@@ -123,15 +135,16 @@ class MagicLinkMailer
     // Expéditeur
     // =========================================================================
 
-    private function subject(string $club, bool $isReminder): string
+    private function subject(string $club, bool $isReminder, string $subject): string
     {
         if ($isReminder) {
             /* translators: %s: nom du club */
             return sprintf(__('[%s] Rappel : tes disponibilités', 'mon-club-tt'), $club);
         }
 
-        /* translators: %s: nom du club */
-        return sprintf(__('[%s] Tes disponibilités', 'mon-club-tt'), $club);
+        $subject = trim($subject);
+
+        return sprintf('[%s] %s', $club, $subject !== '' ? $subject : self::defaultSubject());
     }
 
     private function clubName(): string
