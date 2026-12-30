@@ -3,7 +3,7 @@ Contributors: robinos33
 Tags: table tennis, fftt, club, rankings, results
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.22.0
+Stable tag: 2.23.0
 Requires PHP: 8.4
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -88,6 +88,9 @@ Nothing, by default: reinstalling the plugin finds everything again. To erase al
 Yes. The plugin exposes six filters: `monclubtt_get_evenements`, `monclubtt_get_joueurs`, `monclubtt_get_equipes`, `monclubtt_get_classement_poule`, `monclubtt_get_rencontres_poule`, `monclubtt_get_feuille_rencontre`. See the documentation for usage.
 
 == Changelog ==
+
+= 2.23.0 =
+* Changed: players list: players without a valid competition licence are listed last, whatever the sort order, with a "Pas de licence compét’ valide" label
 
 = 2.22.0 =
 * Added: team management: the player page has two comment tabs, "Commission" (the former internal notes, never shown to the player) and "Joueur" (the message the player left, with its date)
