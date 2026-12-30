@@ -58,7 +58,7 @@
     picker: null, pickerQ: '',
     searchQ: '', playerFilter: 'all',
     bulkMode: false, bulkSelected: {}, bulkSending: false, bulkResult: null, mailCompose: null,
-    playerEdit: false, editPhone: '', editEmail: '', editNotes: '', editSaving: false,
+    playerEdit: false, editPhone: '', editEmail: '', editNotes: '', editSaving: false, commentTab: 'commission',
     deleteConfirm: null, wipeConfirm: null,
     squads: [], squadLoading: false, squadPickerTeam: null, squadPickerQ: '',
     burnage: {}, ceilings: {}, validations: {}, forfeits: {},
@@ -1692,12 +1692,48 @@
       infoRow('Classement', (p.ranking || 0) + ' pts', dark, false),
       dark);
 
-    h += sectionWrap('Notes internes',
-      '<div style="padding:10px 12px;font-size:12px;color:' + (p.notes ? t.ink : t.ink2) + ';line-height:1.5;font-style:' + (p.notes ? 'normal' : 'italic') + '">' + esc(p.notes || 'Aucune note') + '</div>',
-      dark);
+    h += renderComments(p, dark, t);
 
     h += '</div>';
     return h;
+  }
+
+  // Deux commentaires par joueur : l'interne, écrit ici par la commission, et
+  // le message que le joueur laisse depuis son lien de dispos (lecture seule).
+  function renderComments(p, dark, t) {
+    var tabs = [
+      { id: 'commission', label: 'Commission', text: p.notes, empty: 'Aucun commentaire. Le bouton ✏️ en haut de la fiche permet d’en ajouter un.',
+        hint: 'Interne à la commission équipes : le joueur ne le voit pas.' },
+      { id: 'joueur', label: 'Joueur', text: p.player_message, empty: 'Le joueur n’a pas laissé de message.',
+        hint: p.player_message && p.player_message_at ? 'Écrit par le joueur le ' + longDate(p.player_message_at) + '.' : 'Le joueur l’écrit depuis son lien de dispos.' }
+    ];
+    var cur = tabs.find(function (tb) { return tb.id === S.commentTab; }) || tabs[0];
+    var bar = tabs.map(function (tb) {
+      var on = tb === cur;
+      return '<button role="tab" id="ttp-ctab-' + tb.id + '" aria-selected="' + on + '" aria-controls="ttp-cpanel" tabindex="' + (on ? '0' : '-1') + '" data-action="comment-tab" data-value="' + tb.id + '"' +
+        ' style="flex:1;padding:10px 6px;border:none;border-bottom:2px solid ' + (on ? C.pri : 'transparent') + ';background:transparent;color:' + (on ? C.pri : t.ink2) + ';font-size:13px;font-weight:600;cursor:pointer">' +
+        tb.label + (tb.text ? ' <span role="img" aria-label="(renseigné)" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' + C.pri + ';vertical-align:middle;margin-left:3px"></span>' : '') +
+      '</button>';
+    }).join('');
+    return sectionWrap('Commentaires',
+      '<div role="tablist" aria-label="Commentaires" style="display:flex;margin-top:-4px;border-bottom:1px solid ' + t.bord + '">' + bar + '</div>' +
+      '<div role="tabpanel" id="ttp-cpanel" aria-labelledby="ttp-ctab-' + cur.id + '" style="padding:10px 12px">' +
+        '<div style="font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:' + (cur.text ? t.ink : t.ink2) + '">' + esc(cur.text || cur.empty) + '</div>' +
+        '<div style="font-size:11px;color:' + t.ink2 + ';margin-top:8px">' + esc(cur.hint) + '</div>' +
+      '</div>',
+      dark);
+  }
+
+  // « 2026-12-30 18:04:00 » → « 30 décembre 2026 ».
+  function longDate(sql) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(sql || '');
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  }
+
+  function selectCommentTab(id) {
+    setState({ commentTab: id });
+    var tab = root.querySelector('#ttp-ctab-' + id);
+    if (tab) tab.focus({ preventScroll: true });
   }
 
   function renderAvailGrid(p, phase, dark, t) {
@@ -1754,9 +1790,9 @@
     h += '<input data-input="edit-email" type="text" inputmode="email" autocapitalize="off" value="' + esc(S.editEmail) + '" placeholder="joueur@exemple.fr" style="' + fieldStyle + '">';
     h += '</div>';
 
-    // Notes textarea
+    // Commentaire interne
     h += '<div>';
-    h += '<label style="display:block;font-size:11px;font-weight:600;color:' + t.ink2 + ';text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Notes internes</label>';
+    h += '<label style="display:block;font-size:11px;font-weight:600;color:' + t.ink2 + ';text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Commentaire interne à la commission</label>';
     h += '<textarea data-input="edit-notes" rows="5" placeholder="Disponibilités habituelles, contraintes, remarques…" style="' + fieldStyle + ';resize:vertical;line-height:1.5">' + esc(S.editNotes) + '</textarea>';
     h += '</div>';
 
@@ -2308,6 +2344,13 @@
 
   function attachEvents() {
     root.addEventListener('click', handleClick);
+    // Flèches gauche/droite entre les deux onglets de commentaires.
+    var tl = root.querySelector('[role="tablist"]');
+    if (tl) tl.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      selectCommentTab(S.commentTab === 'joueur' ? 'commission' : 'joueur');
+    });
     var inp = root.querySelector('[data-input="search"]');
     if (inp) inp.addEventListener('input', function (e) { S.searchQ = e.target.value; render(); });
     var ds = root.querySelector('[data-input="dispos-search"]');
@@ -2328,6 +2371,8 @@
     if (am) am.addEventListener('change', function (e) { S.auditFilter.member = e.target.value; render(); });
     // L'aperçu se met à jour sans re-rendre : la saisie garde le focus.
     // Saisie sans re-rendu : le textarea garde le focus et le curseur.
+    var ms = root.querySelector('[data-input="mail-subject"]');
+    if (ms) ms.addEventListener('input', function (e) { S.mailCompose.subject = e.target.value; });
     var mm = root.querySelector('[data-input="mail-message"]');
     if (mm) mm.addEventListener('input', function (e) { S.mailCompose.message = e.target.value; });
     var st = root.querySelector('[data-input="sms-text"]');
@@ -2514,7 +2559,7 @@
     // Phase affichée par défaut, l'autre si celle-ci est terminée.
     var phase = S.phase + 1;
     if (!phaseSendable(phase) && phaseSendable(phase === 1 ? 2 : 1)) phase = phase === 1 ? 2 : 1;
-    setState({ mailCompose: { phase: phase, message: cfg.magicLinkMessage || '', error: null } });
+    setState({ mailCompose: { phase: phase, subject: cfg.magicLinkSubject || '', message: cfg.magicLinkMessage || '', error: null } });
   }
 
   function renderMailCompose() {
@@ -2535,8 +2580,9 @@
         '<div style="font-size:11px;color:' + t.ink2 + ';margin-top:3px">' + esc(sub) + '</div>' +
       '</button>';
     };
-    var isDefault = mc.message === (cfg.magicLinkMessage || '');
+    var isDefault = mc.message === (cfg.magicLinkMessage || '') && mc.subject === (cfg.magicLinkSubject || '');
     var canSend = phaseSendable(mc.phase) && !S.bulkSending;
+    var field = 'width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid ' + t.bord + ';background:' + t.surf2 + ';color:' + t.ink + ';font-size:16px;font-family:inherit;line-height:1.4';
     return '<div style="position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px">' +
       '<div data-action="mail-compose-close" style="position:absolute;inset:0;background:rgba(0,0,0,0.5)"></div>' +
       '<div style="position:relative;background:' + t.surf + ';border-radius:14px;padding:16px;max-width:420px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.3)">' +
@@ -2548,10 +2594,13 @@
         '<div style="display:flex;gap:8px;margin-bottom:6px">' + phaseBtn(1) + phaseBtn(2) + '</div>' +
         '<div style="font-size:11px;color:' + t.ink2 + ';line-height:1.5;margin-bottom:14px">Le mail liste les journées à venir de la phase ; le lien expire à la fin de sa dernière journée.</div>' +
         '<div style="display:flex;align-items:baseline;margin-bottom:6px">' +
-          '<div style="flex:1;font-size:10px;color:' + t.ink2 + ';font-weight:600;text-transform:uppercase;letter-spacing:0.5px">Message</div>' +
-          (isDefault ? '' : '<button data-action="mail-compose-reset" style="padding:0;background:none;border:none;color:' + t.ink2 + ';font-size:11px;text-decoration:underline;cursor:pointer">Texte par défaut</button>') +
+          '<label for="ttp-mail-subject" style="flex:1;font-size:10px;color:' + t.ink2 + ';font-weight:600;text-transform:uppercase;letter-spacing:0.5px">Objet du mail</label>' +
+          (isDefault ? '' : '<button data-action="mail-compose-reset" style="padding:0;background:none;border:none;color:' + t.ink2 + ';font-size:11px;text-decoration:underline;cursor:pointer">Textes par défaut</button>') +
         '</div>' +
-        '<textarea data-input="mail-message" rows="5" maxlength="2000" aria-label="Message du mail" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid ' + t.bord + ';background:' + t.surf2 + ';color:' + t.ink + ';font-size:16px;font-family:inherit;line-height:1.4;resize:vertical">' + esc(mc.message) + '</textarea>' +
+        '<input id="ttp-mail-subject" data-input="mail-subject" type="text" maxlength="' + (cfg.magicLinkSubjectMax || 120) + '" value="' + esc(mc.subject) + '" placeholder="' + esc(cfg.magicLinkSubject || '') + '" style="' + field + '">' +
+        '<div style="font-size:11px;color:' + t.ink2 + ';line-height:1.5;margin:6px 0 14px">Précédé de « [' + esc(cfg.clubName || 'nom du club') + '] » dans la boîte du joueur. Vide : objet par défaut.</div>' +
+        '<div style="font-size:10px;color:' + t.ink2 + ';font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Message</div>' +
+        '<textarea data-input="mail-message" rows="5" maxlength="2000" aria-label="Message du mail" style="' + field + ';resize:vertical">' + esc(mc.message) + '</textarea>' +
         '<div style="font-size:11px;color:' + t.ink2 + ';line-height:1.5;margin:6px 0 12px">Affiché après « Salut {prénom} 👋 », avant la liste des journées et le bouton. Vide : texte par défaut.</div>' +
         (mc.error ? '<div style="font-size:12px;color:' + C.err + ';background:' + C.errSoft + ';border-radius:8px;padding:8px 10px;margin-bottom:12px">' + esc(mc.error) + '</div>' : '') +
         '<div style="display:flex;gap:8px">' +
@@ -2569,7 +2618,7 @@
     setState({ bulkSending: true, mailCompose: Object.assign({}, mc, { error: null }) });
     apiFetch('/magic-links/generate', {
       method: 'POST',
-      body: JSON.stringify({ player_ids: ids, season: cfg.season || '', phase: mc.phase, message: mc.message })
+      body: JSON.stringify({ player_ids: ids, season: cfg.season || '', phase: mc.phase, subject: mc.subject, message: mc.message })
     }).then(function (res) {
       setState({
         bulkSending: false, bulkMode: false, bulkSelected: {}, mailCompose: null,
@@ -2782,6 +2831,7 @@
         var ep = getPlayer(S.playerId);
         if (ep) setState({ playerEdit: true, editPhone: ep.phone || '', editEmail: ep.email || '', editNotes: ep.notes || '', editSaving: false });
         break;
+      case 'comment-tab':        selectCommentTab(v); break;
       case 'player-edit-cancel': setState({ playerEdit: false }); break;
       case 'player-edit-save':   savePlayerEdit(); break;
       case 'player-delete-open':    e.stopPropagation(); setState({ deleteConfirm: parseInt(v) }); break;
@@ -2814,7 +2864,7 @@
       case 'bulk-generate':      openMailCompose(); break;
       case 'mail-compose-close': if (!S.bulkSending) setState({ mailCompose: null }); break;
       case 'mail-compose-phase': setState({ mailCompose: Object.assign({}, S.mailCompose, { phase: parseInt(v, 10), error: null }) }); break;
-      case 'mail-compose-reset': setState({ mailCompose: Object.assign({}, S.mailCompose, { message: cfg.magicLinkMessage || '' }) }); break;
+      case 'mail-compose-reset': setState({ mailCompose: Object.assign({}, S.mailCompose, { subject: cfg.magicLinkSubject || '', message: cfg.magicLinkMessage || '' }) }); break;
       case 'mail-compose-send':  sendMagicLinks(); break;
       case 'bulk-result-close':  setState({ bulkResult: null }); break;
       case 'dispos-open':           setState({ journeeView: 'dispos' }); loadBurnageContext(currentTeamCode(), S.journeeN); break;

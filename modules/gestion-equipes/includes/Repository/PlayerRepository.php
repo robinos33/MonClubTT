@@ -75,8 +75,8 @@ class PlayerRepository
 
     /**
      * Upsert depuis DataPing : met à jour uniquement les champs FFTT.
-     * Les champs manuels (phone, usual_team, is_mutation, notes) sont
-     * préservés lors des mises à jour.
+     * Les champs manuels (phone, usual_team, is_mutation, notes) et le
+     * message du joueur (player_message) sont préservés lors des mises à jour.
      */
     public function upsertFromMonClubTT(array $data): int
     {
@@ -188,6 +188,28 @@ class PlayerRepository
             $this->invalidateCache($id);
         }
         return $ok;
+    }
+
+    /**
+     * Message du joueur à la commission équipes : un seul par joueur, le
+     * dernier remplace le précédent. Vide = message effacé.
+     */
+    public function updatePlayerMessage(int $id, string $message): bool
+    {
+        global $wpdb;
+        $ok = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $this->table,
+            [
+                'player_message'    => $message,
+                'player_message_at' => $message !== '' ? current_time('mysql') : null,
+            ],
+            ['id' => $id]
+        );
+
+        if ($ok !== false) {
+            $this->invalidateCache($id);
+        }
+        return $ok !== false;
     }
 
     /**

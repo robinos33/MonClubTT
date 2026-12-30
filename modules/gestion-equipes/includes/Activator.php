@@ -46,6 +46,8 @@ class Activator
             is_mutation    tinyint(1)          NOT NULL DEFAULT 0,
             is_active      tinyint(1)          NOT NULL DEFAULT 1,
             notes          text                NOT NULL,
+            player_message text                         DEFAULT NULL,
+            player_message_at datetime                  DEFAULT NULL,
             raw_payload    longtext            NOT NULL,
             synced_at      datetime                     DEFAULT NULL,
             created_at     datetime            NOT NULL DEFAULT CURRENT_TIMESTAMP,

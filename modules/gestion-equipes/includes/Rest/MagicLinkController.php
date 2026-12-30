@@ -27,6 +27,9 @@ class MagicLinkController
     private const NS = 'monclubtt-equipes/v1';
     private const TOKEN_PATTERN = '[a-f0-9]{64}';
 
+    /** Longueur maximale du message du joueur à la commission équipes. */
+    private const PLAYER_MESSAGE_MAX_LENGTH = 1000;
+
     public function registerRoutes(): void
     {
         register_rest_route(self::NS, '/magic-links/generate', [
@@ -44,6 +47,12 @@ class MagicLinkController
         register_rest_route(self::NS, '/magic-links/(?P<token>' . self::TOKEN_PATTERN . ')/availability', [
             'methods'             => 'POST',
             'callback'            => [$this, 'setAvailability'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        register_rest_route(self::NS, '/magic-links/(?P<token>' . self::TOKEN_PATTERN . ')/message', [
+            'methods'             => 'POST',
+            'callback'            => [$this, 'setMessage'],
             'permission_callback' => '__return_true',
         ]);
     }
@@ -64,6 +73,8 @@ class MagicLinkController
         $phase     = (int) $request->get_param('phase');
         $phase     = in_array($phase, [1, 2], true) ? $phase : Assets::detectPhase();
         $message   = $this->sanitizeMessage((string) ($request->get_param('message') ?? ''));
+        // Objet du mail, sans le « [Club] » ajouté devant. Vide = objet par défaut.
+        $subject   = mb_substr(sanitize_text_field((string) ($request->get_param('subject') ?? '')), 0, MagicLinkMailer::SUBJECT_MAX_LENGTH);
 
         $lastDay = JourneeDates::finDePhase($phase);
         if ($lastDay === '') {
@@ -100,7 +111,7 @@ class MagicLinkController
 
             $token = $links->create($playerId, $season, $expiresAt, $phase);
             $url   = MagicLinkTemplate::buildUrl($token);
-            $sent  = $mailer->send($player->email, $player->firstName, $url, $expiresAt, $phase, false, $message);
+            $sent  = $mailer->send($player->email, $player->firstName, $url, $expiresAt, $phase, false, $message, $subject);
 
             $results[] = [
                 'player_id' => $playerId,
@@ -146,6 +157,9 @@ class MagicLinkController
                 'first_name' => $player->firstName,
                 'last_name'  => $player->lastName,
             ],
+            // Son propre message ; le commentaire interne de la commission n'est jamais exposé ici.
+            'player_message' => $player->playerMessage,
+            'message_max_length' => self::PLAYER_MESSAGE_MAX_LENGTH,
             'season'         => $link->season,
             // Phase de l'envoi : la page n'affiche qu'elle. 0 = les deux (anciens liens).
             'phase'          => $link->phase,
@@ -185,6 +199,35 @@ class MagicLinkController
         $links->markUsed($link->id);
 
         return new WP_REST_Response(['success' => true], 200);
+    }
+
+    /**
+     * Message du joueur à la commission équipes. Il ne vaut pas réponse : le
+     * lien n'est pas marqué utilisé, un joueur sans dispo reste relançable.
+     */
+    public function setMessage(WP_REST_Request $request): WP_REST_Response
+    {
+        $link = (new MagicLinkRepository())->findValidByToken((string) $request['token']);
+        if (! $link) {
+            return new WP_REST_Response(['message' => __('Lien invalide ou expiré.', 'mon-club-tt')], 404);
+        }
+
+        $players = new PlayerRepository();
+        $player  = $players->findById($link->playerId);
+        if (! $player) {
+            return new WP_REST_Response(['message' => __('Joueur introuvable.', 'mon-club-tt')], 404);
+        }
+
+        $message = trim(sanitize_textarea_field((string) ($request->get_param('message') ?? '')));
+        $message = mb_substr($message, 0, self::PLAYER_MESSAGE_MAX_LENGTH);
+
+        // Même texte renvoyé : la date du message ne bouge pas.
+        $changed = $message !== $player->playerMessage;
+        if ($changed && ! $players->updatePlayerMessage($link->playerId, $message)) {
+            return new WP_REST_Response(['message' => __('Enregistrement impossible.', 'mon-club-tt')], 500);
+        }
+
+        return new WP_REST_Response(['success' => true, 'changed' => $changed, 'player_message' => $message], 200);
     }
 
     public function canWrite(): bool
