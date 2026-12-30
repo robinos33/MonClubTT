@@ -16,6 +16,8 @@ if (!class_exists('MonClubTT_Joueurs')) {
          * @var array MonClubTT_Joueur
          */
         private $joueurs = [];
+        /** @var string[] */
+        private $licencesCompetition = [];
 
         public function __construct() {
             $this->_api = MonClubTT_AccesFFTTApi::getInstance();
@@ -40,6 +42,9 @@ if (!class_exists('MonClubTT_Joueurs')) {
             foreach ($joueursData as $joueurData) {
                 if (!empty($joueurData)) {
                     $joueur = new MonClubTT_Joueur($joueurData);
+                    if ($joueur->hasLicenceCompetition()) {
+                        $this->licencesCompetition[] = (string) $joueur->getLicence();
+                    }
                     // Sécurité : une licence sans aucun point (ni mensuel ni
                     // officiel) n'a rien à afficher dans les tableaux.
                     if ($joueur->getClassement()->getPointsMensuels() <= 0) {
@@ -83,23 +88,13 @@ if (!class_exists('MonClubTT_Joueurs')) {
         }
 
         /**
-         * Place en fin de liste les joueurs sans licence compétition valide,
-         * sans changer l'ordre à l'intérieur de chaque groupe.
+         * Numéros de licence compétition validés pour la saison, joueurs
+         * masqués dans les listes compris (exclus à la main, sans point).
          *
-         * @param MonClubTT_Joueur[] $joueurs
-         * @return MonClubTT_Joueur[]
+         * @return string[]
          */
-        public static function competiteursDAbord(array $joueurs) {
-            $competiteurs = array();
-            $autres       = array();
-            foreach ($joueurs as $joueur) {
-                if ($joueur->hasLicenceCompetition()) {
-                    $competiteurs[] = $joueur;
-                } else {
-                    $autres[] = $joueur;
-                }
-            }
-            return array_merge($competiteurs, $autres);
+        public function getLicencesCompetition() {
+            return $this->licencesCompetition;
         }
 
         /**
