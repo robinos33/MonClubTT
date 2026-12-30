@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Corrigé
+
+- **Gestion des équipes** : les joueurs dont la licence est de type `A` dans les données FFTT ne sont plus signalés « Pas de licence compét’ valide » ; elle permet de jouer en compétition.
+
 ## [2.24.0] — 2026-12-30
 
 ### Ajouté

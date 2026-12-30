@@ -8,6 +8,12 @@ if (!class_exists('MonClubTT_Joueur')) {
         /** Champ 'type' de l'API : licence compétition (ex-traditionnelle). */
         const LICENCE_COMPETITION = 'T';
 
+        /**
+         * Types qui permettent de jouer en compétition. 'A' n'est pas documenté,
+         * mais ses titulaires disputent des matchs officiels toute la saison.
+         */
+        const LICENCES_COMPETITION = array(self::LICENCE_COMPETITION, 'A');
+
         private $nom;
         private $prenom;
         private $sexe;
@@ -129,7 +135,7 @@ if (!class_exists('MonClubTT_Joueur')) {
         }
 
         /**
-         * 'type' : T = compétition, P = loisir, I = découverte, E = événementiel.
+         * 'type' : T et A = compétition, P = loisir, I = découverte, E = événementiel.
          * Un élément XML vide arrive en tableau. Champ absent des données :
          * type inconnu, le joueur n'est pas signalé à tort.
          */
@@ -143,7 +149,7 @@ if (!class_exists('MonClubTT_Joueur')) {
 
         /** Licence compétition validée pour la saison en cours. */
         public function hasLicenceCompetition() {
-            return $this->licenceValidee && $this->typeLicence === self::LICENCE_COMPETITION;
+            return $this->licenceValidee && in_array($this->typeLicence, self::LICENCES_COMPETITION, true);
         }
 
     }

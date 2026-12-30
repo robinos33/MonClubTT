@@ -45,6 +45,7 @@ final class JoueurTest extends TestCase
         return array(
             'compétition validée'     => array(array('type' => 'T', 'validation' => '23/07/2026'), true),
             'compétition non validée' => array(array('type' => 'T', 'validation' => array()), false),
+            'type A validée'          => array(array('type' => 'A', 'validation' => '23/07/2026'), true),
             'loisir validée'          => array(array('type' => 'P', 'validation' => '23/07/2026'), false),
             'type vide'               => array(array('type' => array(), 'validation' => '23/07/2026'), false),
             'type absent des données' => array(array('validation' => '23/07/2026'), true),

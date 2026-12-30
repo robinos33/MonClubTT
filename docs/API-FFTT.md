@@ -31,7 +31,7 @@ Retourne la liste complète des licenciés avec classement, progression, catégo
 
 Champs utiles : `licence`, `nom`, `prenom`, `sexe`, `cat`, `etranger`, `point`, `apoint`, `valinit`, `natio`, `validation`, `type`
 
-`type` (type de licence) : `T` compétition, `P` loisir, `I` découverte, `E` événementiel, vide si la licence n'est pas validée. La valeur `A` existe aussi, signification non documentée.
+`type` (type de licence) : `T` compétition, `P` loisir, `I` découverte, `E` événementiel, vide si la licence n'est pas validée. La valeur `A` existe aussi : non documentée, mais ses titulaires jouent en compétition ; le plugin la traite comme `T`.
 
 ---
 
