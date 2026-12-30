@@ -5,6 +5,9 @@ if (!class_exists('MonClubTT_Joueur')) {
 
     class MonClubTT_Joueur {
 
+        /** Champ 'type' de l'API : licence compétition (ex-traditionnelle). */
+        const LICENCE_COMPETITION = 'T';
+
         private $nom;
         private $prenom;
         private $sexe;
@@ -15,6 +18,7 @@ if (!class_exists('MonClubTT_Joueur')) {
         private $etranger;
         private $photoUrl = '';
         private $licenceValidee;
+        private $typeLicence;
 
         /**
          * Initialisation du joueur depuis les données xml_licence_b.php
@@ -30,6 +34,7 @@ if (!class_exists('MonClubTT_Joueur')) {
             $this->setCategorie($donnees['cat'] ?? '');
             $this->setEtranger($donnees['natio'] ?? 'F');
             $this->setLicenceValidee($donnees['validation'] ?? '');
+            $this->setTypeLicence($donnees['type'] ?? self::LICENCE_COMPETITION);
         }
 
         public function getNom() {
@@ -121,6 +126,24 @@ if (!class_exists('MonClubTT_Joueur')) {
 
         public function isLicenceValidee() {
             return $this->licenceValidee;
+        }
+
+        /**
+         * 'type' : T = compétition, P = loisir, I = découverte, E = événementiel.
+         * Un élément XML vide arrive en tableau. Champ absent des données :
+         * type inconnu, le joueur n'est pas signalé à tort.
+         */
+        public function setTypeLicence($type) {
+            $this->typeLicence = is_string($type) ? trim($type) : '';
+        }
+
+        public function getTypeLicence() {
+            return $this->typeLicence;
+        }
+
+        /** Licence compétition validée pour la saison en cours. */
+        public function hasLicenceCompetition() {
+            return $this->licenceValidee && $this->typeLicence === self::LICENCE_COMPETITION;
         }
 
     }

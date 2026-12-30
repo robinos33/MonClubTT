@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.23.0] — 2026-12-30
+
+### Modifié
+
+- **Liste des joueurs** : les joueurs sans licence compétition (ex-traditionnelle) valide sont placés en bas de la liste, quel que soit le tri choisi, avec la mention « Pas de licence compét’ valide ».
+
 ## [2.22.0] — 2026-12-30
 
 ### Ajouté

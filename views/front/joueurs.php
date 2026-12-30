@@ -175,10 +175,11 @@ endif; ?>
         <tbody>
             <?php
             $i = 0;
-            foreach ($joueursList as $joueur) {
+            // Sans licence compétition valide : en bas de liste (le JS conserve cette règle au tri).
+            foreach (MonClubTT_Joueurs::competiteursDAbord($joueursList) as $joueur) {
                 $i++;
                 $class    = ($i % 2 == 0) ? 'odd' : 'even';
-                $class   .= ' ' . $joueur->getSexe();
+                $class   .= ' ' . $joueur->getSexe() . ($joueur->hasLicenceCompetition() ? '' : ' sans-compet');
                 $progMens = $joueur->getClassement()->getProgressionMensuelle();
                 $progAnn  = $joueur->getClassement()->getProgressionAnnuelle();
                 ?>
@@ -193,6 +194,9 @@ endif; ?>
                             <?php endif; ?>
                         <?php endif; ?>
                         <?php echo esc_html($joueur->getNom()); ?>
+                        <?php if (!$joueur->hasLicenceCompetition()): ?>
+                            <span class="monclubtt-sans-compet">Pas de licence compét’ valide</span>
+                        <?php endif; ?>
                     </td>
                     <td><?php echo esc_html($joueur->getPrenom()); ?></td>
                     <td class="center"><?php echo esc_html($joueur->getClassement()->getClassementOfficiel()); ?></td>
@@ -245,6 +249,7 @@ endif; ?>
             usort($cartes, function ($a, $b) {
                 return (float) $b->getClassement()->getPointsMensuels() <=> (float) $a->getClassement()->getPointsMensuels();
             });
+            $cartes = MonClubTT_Joueurs::competiteursDAbord($cartes);
             $i = 0;
             foreach ($cartes as $joueur) {
                 $i++;
@@ -253,7 +258,7 @@ endif; ?>
                 $progAnn  = $cl->getProgressionAnnuelle();
                 $badges   = $sansCompetition ? ['saison' => $progAnn] : ['mois' => $progMens, 'saison' => $progAnn];
                 ?>
-                <li class="monclubtt-carte <?php echo esc_attr((($i % 2 == 0) ? 'odd' : 'even') . ' ' . $joueur->getSexe()); ?>"
+                <li class="monclubtt-carte <?php echo esc_attr((($i % 2 == 0) ? 'odd' : 'even') . ' ' . $joueur->getSexe() . ($joueur->hasLicenceCompetition() ? '' : ' sans-compet')); ?>"
                     data-nom="<?php echo esc_attr($joueur->getNom() . ' ' . $joueur->getPrenom()); ?>"
                     data-pts="<?php echo esc_attr($cl->getPointsMensuels()); ?>"
                     data-mens="<?php echo esc_attr($progMens); ?>"
@@ -271,6 +276,9 @@ endif; ?>
                         <strong><?php echo esc_html($joueur->getPrenom() . ' ' . $joueur->getNom()); ?></strong>
                         <?php // Points arrondis à l'entier inférieur, comme le calcul du classement. ?>
                         <small><?php echo esc_html((int) floor((float) $cl->getPointsMensuels()) . ' pts' . ($avecPhotos ? ' · Cl. ' . $cl->getClassementOfficiel() : '')); ?></small>
+                        <?php if (!$joueur->hasLicenceCompetition()): ?>
+                            <span class="monclubtt-sans-compet">Pas de licence compét’ valide</span>
+                        <?php endif; ?>
                     </span>
                     <span class="monclubtt-carte-prog">
                         <?php foreach ($badges as $libelle => $prog): ?>

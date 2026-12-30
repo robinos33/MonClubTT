@@ -83,6 +83,26 @@ if (!class_exists('MonClubTT_Joueurs')) {
         }
 
         /**
+         * Place en fin de liste les joueurs sans licence compétition valide,
+         * sans changer l'ordre à l'intérieur de chaque groupe.
+         *
+         * @param MonClubTT_Joueur[] $joueurs
+         * @return MonClubTT_Joueur[]
+         */
+        public static function competiteursDAbord(array $joueurs) {
+            $competiteurs = array();
+            $autres       = array();
+            foreach ($joueurs as $joueur) {
+                if ($joueur->hasLicenceCompetition()) {
+                    $competiteurs[] = $joueur;
+                } else {
+                    $autres[] = $joueur;
+                }
+            }
+            return array_merge($competiteurs, $autres);
+        }
+
+        /**
          * Joueurs proposés dans le jeu de pong, par ordre alphabétique.
          *
          * @return array Liste de ['nom', 'prenom', 'sex', 'pts', 'photo'].
