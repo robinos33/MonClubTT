@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié]
+
+### Ajouté
+
+- **Gestion des équipes** : les joueurs sans licence compétition (ex-traditionnelle) valide sont placés en bas des listes (Joueurs, Dispos, choix d'un joueur pour une compo ou un effectif), avec la mention « Pas de licence compét’ valide ». L'information arrive avec la synchronisation des joueurs ; ceux qui n'ont pas renouvelé leur licence sont signalés aussi.
+
+### Modifié
+
+- **Liste publique des joueurs** : retour à l'affichage d'avant la 2.23.0, sans la mention ni le classement en bas de liste.
+
 ## [2.23.0] — 2026-12-30
 
 ### Modifié

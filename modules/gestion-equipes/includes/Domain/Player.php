@@ -28,6 +28,8 @@ final class Player
         public readonly string $playerMessage = '',
         /** Date du message (heure du site), null sans message. */
         public readonly ?string $playerMessageAt = null,
+        /** Licence compétition validée pour la saison ; null tant qu'aucune synchro ne l'a dit. */
+        public readonly ?bool $hasCompetitionLicence = null,
     ) {}
 
     public function fullName(): string
@@ -63,6 +65,7 @@ final class Player
             bestOfficialSeason: (string) ($row['best_official_season'] ?? ''),
             playerMessage: (string) ($row['player_message'] ?? ''),
             playerMessageAt: $row['player_message_at'] ?? null,
+            hasCompetitionLicence: isset($row['has_competition_licence']) ? (bool) $row['has_competition_licence'] : null,
         );
     }
 
@@ -88,6 +91,7 @@ final class Player
             'best_official_season' => $this->bestOfficialSeason,
             'player_message'    => $this->playerMessage,
             'player_message_at' => $this->playerMessageAt,
+            'has_competition_licence' => $this->hasCompetitionLicence,
         ];
     }
 }

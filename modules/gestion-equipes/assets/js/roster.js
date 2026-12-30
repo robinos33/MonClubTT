@@ -3,6 +3,8 @@
  *
  * Exposé sur window.TTPRoster. Utilisé par app.js (onglet Dispos de la vue
  * Journée) et par share-image.js (joueurs dispo non placés, en pied d'image).
+ * noLicence() et licensedFirst() repèrent et rangent en dernier les joueurs
+ * sans licence compétition valide.
  * captain() donne le capitaine d'une équipe pour la journée, aux deux.
  */
 (function (w) {
@@ -26,6 +28,20 @@
     if (s1 === 'unknown' || s2 === 'unknown') return 'unknown';
     if (s1 === 'unavailable' && s2 === 'unavailable') return 'unavailable';
     return 'uncertain';
+  }
+
+  /** Pas de licence compétition valide. Faux tant que la synchro ne l'a pas dit (null). */
+  function noLicence(p) {
+    return p.has_competition_licence === false;
+  }
+
+  /** Compare deux joueurs : ceux sans licence compétition valide en dernier. */
+  function licensedFirst(a, b) {
+    return noLicence(a) - noLicence(b);
+  }
+
+  function byLicenceThenRanking(a, b) {
+    return licensedFirst(a.player, b.player) || byRanking(a, b);
   }
 
   function byRanking(a, b) {
@@ -81,7 +97,7 @@
       var rb = b.team in teamRank ? teamRank[b.team] : teams.length;
       return ra !== rb ? ra - rb : byRanking(a, b);
     });
-    ['free', 'uncertain', 'unknown', 'unavailable'].forEach(function (k) { groups[k].sort(byRanking); });
+    ['free', 'uncertain', 'unknown', 'unavailable'].forEach(function (k) { groups[k].sort(byLicenceThenRanking); });
 
     groups.available = groups.free.length + groups.placed.length;
     // Une équipe forfait n'aligne personne : ses 4 places ne sont pas à pourvoir.
@@ -116,5 +132,5 @@
     return ofPhase && playing[String(ofPhase.player_id)] ? ofPhase.player_id : null;
   }
 
-  w.TTPRoster = { group: group, captain: captain, availability: availability };
+  w.TTPRoster = { group: group, captain: captain, availability: availability, noLicence: noLicence, licensedFirst: licensedFirst };
 })(window);

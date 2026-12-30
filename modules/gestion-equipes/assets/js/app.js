@@ -660,6 +660,8 @@
   // validées se jouaient comme composées. Avertissement, pas interdiction.
   var PROJECTED_LABELS = { rule2: '🔮 Brûlé si compos jouées', rule3: '🔮 Limite J2 si J1 jouée', forfeit: '🔮 Forfait si compos jouées' };
 
+  var NO_LICENCE_LABEL = 'Pas de licence compét’ valide';
+
   function isProjectedBurn(burnStatus) {
     return !!(burnStatus && !burnStatus.burned && burnStatus.projected);
   }
@@ -669,6 +671,7 @@
   function playerBadges(p, dark, burnStatus, captain) {
     var h = '<div style="display:flex;gap:3px;flex-wrap:wrap;margin-top:3px">';
     if (p.is_active === false) h += badge('🗑️ Hors effectif', 'neutral', dark, true);
+    if (w.TTPRoster.noLicence(p)) h += badge(NO_LICENCE_LABEL, 'danger', dark, true);
     if (captain) h += badge('© Cap.', 'primary', dark, true);
     if (p.is_foreign) h += badge('E', 'purple', dark, true);
     if (p.is_young)   h += badge('Jeune', 'ok', dark, true);
@@ -1364,11 +1367,13 @@
     var p = e.player;
     var team = e.team ? S.teams.find(function (tm) { return (tm.code || tm.id) === e.team; }) : null;
     var phone = p.phone || '';
+    var noLic = w.TTPRoster.noLicence(p);
     var h = '<div style="display:flex;align-items:center;gap:8px;background:' + t.surf + ';border:1px solid ' + t.bord + ';border-radius:10px;padding:8px 10px">' +
-      '<button data-action="player" data-value="' + esc(p.id) + '" style="flex:1;display:flex;align-items:center;gap:8px;background:transparent;border:none;padding:0;cursor:pointer;text-align:left;min-width:0">' +
+      '<button data-action="player" data-value="' + esc(p.id) + '" style="flex:1;display:flex;align-items:center;gap:8px;background:transparent;border:none;padding:0;cursor:pointer;text-align:left;min-width:0' + (noLic ? ';flex-wrap:wrap' : '') + '">' +
         '<span style="font-size:13px;font-weight:600;color:' + t.ink + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((p.first_name || '') + ' ' + (p.last_name || '')) + '</span>' +
         '<span style="font-size:11px;color:' + t.ink2 + ';flex-shrink:0">' + (p.ranking || 0) + '</span>' +
         availDaysHtml(p.id, t) +
+        (noLic ? badge(NO_LICENCE_LABEL, 'danger', dark, true) : '') +
       '</button>';
     h += ceilingBadge(p.id, dark);
     if (e.team) {
@@ -1404,7 +1409,8 @@
       if (c.player_id && c.team_code === teamCode && c.slot_number !== slotNum) inTeam[c.player_id] = true;
     });
 
-    // Filtrage + tri : squad en tête, puis joueurs habituels, puis classement DESC
+    // Filtrage + tri : squad en tête, puis joueurs habituels, puis classement DESC ;
+    // sans licence compétition valide, tout en bas
     var squadIds = getSquadIds(teamCode, S.phase + 1);
     var filtered = S.players.filter(function (p) {
       if (p.is_active === false) return false; // supprimé de l'effectif : non sélectionnable
@@ -1412,6 +1418,8 @@
       return ((p.first_name || '') + ' ' + (p.last_name || '')).toLowerCase().includes(q)
           || String(p.ranking || '').includes(q);
     }).sort(function (a, b) {
+      var lic = w.TTPRoster.licensedFirst(a, b);
+      if (lic) return lic;
       var aInSquad = squadIds.indexOf(a.id) !== -1 ? 0 : 1;
       var bInSquad = squadIds.indexOf(b.id) !== -1 ? 0 : 1;
       if (aInSquad !== bInSquad) return aInSquad - bInSquad;
@@ -1454,7 +1462,7 @@
       var lastGroup = null;
       filtered.forEach(function (p) {
         var inSq = squadIds.indexOf(p.id) !== -1;
-        var grp  = inSq ? 'Effectif de phase' : (p.usual_team === teamCode ? 'Joueurs habituels' : 'Autres joueurs');
+        var grp  = w.TTPRoster.noLicence(p) ? NO_LICENCE_LABEL : inSq ? 'Effectif de phase' : (p.usual_team === teamCode ? 'Joueurs habituels' : 'Autres joueurs');
         if (grp !== lastGroup) {
           lastGroup = grp;
           h += '<div style="padding:8px 12px 4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:' + t.ink2 + '">' + grp + '</div>';
@@ -1524,9 +1532,12 @@
     var teams = S.teams;
     var shown = false;
     var knownCodes = teams.map(function (tm) { return tm.code || tm.id || ''; });
+    // Sans licence compétition valide : à part, tout en bas, quelle que soit l'équipe.
+    var licensed   = players.filter(function (p) { return !w.TTPRoster.noLicence(p); });
+    var unlicensed = players.filter(w.TTPRoster.noLicence);
     if (teams.length) {
       teams.forEach(function (team) {
-        var tp = players.filter(function (p) { return p.usual_team === (team.code || team.id || ''); });
+        var tp = licensed.filter(function (p) { return p.usual_team === (team.code || team.id || ''); });
         if (!tp.length) return;
         shown = true;
         h += '<div style="margin-bottom:16px">';
@@ -1539,7 +1550,7 @@
         h += '</div></div>';
       });
       // Joueurs dont l'équipe habituelle ne correspond à aucune équipe configurée
-      var unmatched = players.filter(function (p) { return knownCodes.indexOf(p.usual_team) === -1; });
+      var unmatched = licensed.filter(function (p) { return knownCodes.indexOf(p.usual_team) === -1; });
       if (unmatched.length) {
         shown = true;
         h += '<div style="margin-bottom:16px">';
@@ -1553,9 +1564,18 @@
     // Pas d'équipes configurées : liste à plat
     if (!teams.length) {
       h += '<div style="display:flex;flex-direction:column;gap:6px">';
-      players.forEach(function (p) { h += renderPlayerCard(p, dark, bulkMode); });
+      licensed.forEach(function (p) { h += renderPlayerCard(p, dark, bulkMode); });
       h += '</div>';
-      shown = players.length > 0;
+      shown = licensed.length > 0;
+    }
+    if (unlicensed.length) {
+      shown = true;
+      h += '<div style="margin:16px 0">';
+      h += '<div style="display:flex;align-items:center;gap:6px;padding:0 2px 6px;font-size:10px;color:' + t.ink2 + ';font-weight:600;text-transform:uppercase;letter-spacing:0.5px">' +
+        '<div style="width:6px;height:6px;border-radius:50%;background:' + C.err + '"></div>' + NO_LICENCE_LABEL + ' · ' + unlicensed.length + '</div>';
+      h += '<div style="display:flex;flex-direction:column;gap:6px">';
+      unlicensed.forEach(function (p) { h += renderPlayerCard(p, dark, bulkMode); });
+      h += '</div></div>';
     }
     if (!shown) {
       h += '<div style="padding:40px;text-align:center;color:' + t.ink2 + ';font-size:13px"><div style="font-size:36px;margin-bottom:8px">🔍</div>Aucun joueur trouvé</div>';
@@ -1894,6 +1914,8 @@
       }
       return true;
     }).sort(function (a, b) {
+      var lic = w.TTPRoster.licensedFirst(a, b);
+      if (lic) return lic;
       // Joueurs habituels de l'équipe en premier
       var aUsual = a.usual_team === teamCode;
       var bUsual = b.usual_team === teamCode;
@@ -1928,6 +1950,7 @@
       var pTeamLbl2 = pTeamObj2 ? (pTeamObj2.name || p.usual_team) : p.usual_team;
       h += '<div style="font-size:13px;font-weight:600;color:' + t.ink + '">' + esc((p.first_name || '') + ' ' + (p.last_name || '')) + (pTeamLbl2 ? ' <span style="font-size:10px;color:' + t.ink2 + ';font-weight:600">' + esc(pTeamLbl2) + '</span>' : '') + '</div>';
       h += '<div style="font-size:11px;color:' + t.ink2 + '">' + (p.ranking || 0) + ' pts</div>';
+      if (w.TTPRoster.noLicence(p)) h += '<div style="margin-top:3px">' + badge(NO_LICENCE_LABEL, 'danger', dark, true) + '</div>';
       h += '</div>';
       h += '</button>';
     });
