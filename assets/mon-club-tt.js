@@ -12,7 +12,13 @@ jQuery(document).ready(function ($) {
         });
     }
     function rezebrer($table) { zebrer($table.find('tbody tr')); }
-    $('.sortableTable').on('sortEnd', function () { rezebrer($(this)); });
+    // Joueurs sans licence compétition valide : toujours en bas, quel que soit le tri.
+    function finaliserTri() {
+        var $corps = $(this).children('tbody');
+        $corps.append($corps.children('tr.sans-compet'));
+        rezebrer($(this));
+    }
+    $('.sortableTable').on('sortEnd', finaliserTri).each(finaliserTri);
 
     // ===== Cartes joueurs (mobile) : tri par menu =====
     function rezebrerCartes($liste) { zebrer($liste.children('li')); }
@@ -21,6 +27,8 @@ jQuery(document).ready(function ($) {
         var $liste = $(this).closest('.monclubtt-joueurs-mobile').find('.monclubtt-cartes');
         var cartes = $liste.children('li').get();
         cartes.sort(function (a, b) {
+            var groupe = $(a).hasClass('sans-compet') - $(b).hasClass('sans-compet');
+            if (groupe) return groupe;
             if (cle === 'nom') {
                 return $(a).attr('data-nom').localeCompare($(b).attr('data-nom'), 'fr');
             }

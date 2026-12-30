@@ -29,7 +29,9 @@ GET xml_licence_b.php?numclu={numclub}
 ```
 Retourne la liste complète des licenciés avec classement, progression, catégorie.
 
-Champs utiles : `licence`, `nom`, `prenom`, `sexe`, `cat`, `etranger`, `point`, `apoint`, `valinit`, `natio`
+Champs utiles : `licence`, `nom`, `prenom`, `sexe`, `cat`, `etranger`, `point`, `apoint`, `valinit`, `natio`, `validation`, `type`
+
+`type` (type de licence) : `T` compétition, `P` loisir, `I` découverte, `E` événementiel, vide si la licence n'est pas validée. La valeur `A` existe aussi, signification non documentée.
 
 ---
 
