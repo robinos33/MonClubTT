@@ -41,7 +41,7 @@ class DataExporter
     public const TABLES = [
         'players' => [
             'table' => 'monclubtt_ge_players',
-            'ints'  => ['id', 'ranking', 'best_official_points', 'is_foreign', 'is_young', 'is_mutation', 'is_active'],
+            'ints'  => ['id', 'ranking', 'best_official_points', 'is_foreign', 'is_young', 'is_mutation', 'is_active', 'has_competition_licence'],
         ],
         'availabilities' => [
             'table' => 'monclubtt_ge_availabilities',

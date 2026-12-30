@@ -177,17 +177,6 @@
     white-space: nowrap;
 }
 
-/* Joueur sans licence compétition valide (placé en bas de liste) */
-.monclubtt-div .monclubtt-sans-compet {
-    display: block;
-    font-size: 11px;
-    font-weight: 400;
-    font-style: italic;
-    line-height: 1.3;
-    white-space: normal;
-    color: #5f6b77;
-}
-
 /* Vignette photo détourée devant le nom (repli : initiales) */
 .monclubtt-div .listeJoueurs .monclubtt-vignette,
 .monclubtt-div .monclubtt-cartes .monclubtt-vignette {

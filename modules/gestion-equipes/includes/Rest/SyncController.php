@@ -99,6 +99,8 @@ class SyncController
             $synced++;
         }
 
+        $repo->setCompetitionLicences((new \MonClubTT_Joueurs())->getLicencesCompetition());
+
         update_option('monclubtt_ge_last_sync', current_time('mysql'));
 
         $message = sprintf(

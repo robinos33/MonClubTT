@@ -133,6 +133,31 @@ class PlayerRepository
     }
 
     /**
+     * Note qui a une licence compétition valide. Porte sur tous les joueurs en
+     * base : ceux qui n'ont pas renouvelé ne sont plus dans la synchro.
+     *
+     * @param string[] $licences Numéros des licences compétition validées.
+     */
+    public function setCompetitionLicences(array $licences): void
+    {
+        global $wpdb;
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table issue de $wpdb->prefix, un %s par licence
+        if ($licences === []) {
+            $wpdb->query("UPDATE {$this->table} SET has_competition_licence = 0");
+        } else {
+            $placeholders = implode(',', array_fill(0, count($licences), '%s'));
+            $wpdb->query($wpdb->prepare(
+                "UPDATE {$this->table} SET has_competition_licence = (external_id IN ({$placeholders}))",
+                array_values($licences)
+            ));
+        }
+        // phpcs:enable
+
+        $this->invalidateCache();
+    }
+
+    /**
      * Upsert complet (admin) — écrase tous les champs.
      */
     public function upsert(array $data): int

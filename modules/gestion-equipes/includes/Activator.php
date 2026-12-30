@@ -45,6 +45,7 @@ class Activator
             is_young       tinyint(1)          NOT NULL DEFAULT 0,
             is_mutation    tinyint(1)          NOT NULL DEFAULT 0,
             is_active      tinyint(1)          NOT NULL DEFAULT 1,
+            has_competition_licence tinyint(1)          DEFAULT NULL,
             notes          text                NOT NULL,
             player_message text                         DEFAULT NULL,
             player_message_at datetime                  DEFAULT NULL,

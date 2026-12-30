@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MonClubTT\Tests\Unit;
 
 use MonClubTT_Joueur;
-use MonClubTT_Joueurs;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -50,17 +49,5 @@ final class JoueurTest extends TestCase
             'type vide'               => array(array('type' => array(), 'validation' => '23/07/2026'), false),
             'type absent des données' => array(array('validation' => '23/07/2026'), true),
         );
-    }
-
-    public function test_should_put_players_without_competition_licence_last_keeping_order(): void
-    {
-        $joueurs = array();
-        foreach (array('A' => 'P', 'B' => 'T', 'C' => 'I', 'D' => 'T') as $nom => $type) {
-            $joueurs[] = new MonClubTT_Joueur(array('nom' => $nom, 'type' => $type, 'validation' => '23/07/2026'));
-        }
-
-        $noms = array_map(function ($j) { return $j->getNom(); }, MonClubTT_Joueurs::competiteursDAbord($joueurs));
-
-        $this->assertSame(array('B', 'D', 'A', 'C'), $noms);
     }
 }
